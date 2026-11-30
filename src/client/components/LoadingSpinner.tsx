@@ -493,8 +493,47 @@ export function SkeletonSettings() {
   );
 }
 
+export function SkeletonOccupancy() {
+  return (
+    <div className="space-y-6" aria-busy="true" aria-label="Loading occupancy dashboard">
+      <div className="page-header">
+        <SkeletonTitle className="w-48" />
+        <SkeletonText lines={1} className="w-64 mt-0.5" />
+      </div>
+
+      {/* Summary cards skeleton */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        {Array.from({ length: 5 }).map((_, i) => (
+          <SkeletonStatCard key={i} />
+        ))}
+      </div>
+
+      {/* Filters skeleton */}
+      <div className="card p-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-14 w-full" />
+          ))}
+        </div>
+      </div>
+
+      {/* Unit cards grid skeleton */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        {Array.from({ length: 8 }).map((_, i) => (
+          <div key={i} className="card p-4 animate-pulse space-y-3">
+            <Skeleton className="h-6 w-24" />
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-3/4" />
+            <Skeleton className="h-4 w-1/2" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /* Generic page skeleton for any page */
-export function PageSkeleton({ variant = 'default' }: { variant?: 'default' | 'dashboard' | 'invoices' | 'tenants' | 'payments' | 'properties' | 'units' | 'reports' | 'expenses' | 'agreements' | 'settings' }) {
+export function PageSkeleton({ variant = 'default' }: { variant?: 'default' | 'dashboard' | 'invoices' | 'tenants' | 'payments' | 'properties' | 'units' | 'reports' | 'expenses' | 'agreements' | 'settings' | 'occupancy' }) {
   switch (variant) {
     case 'dashboard': return <SkeletonDashboard />;
     case 'invoices': return <SkeletonInvoices />;
@@ -506,6 +545,7 @@ export function PageSkeleton({ variant = 'default' }: { variant?: 'default' | 'd
     case 'expenses': return <SkeletonExpenses />;
     case 'agreements': return <SkeletonAgreements />;
     case 'settings': return <SkeletonSettings />;
+    case 'occupancy': return <SkeletonOccupancy />;
     default: return <SkeletonDashboard />;
   }
 }

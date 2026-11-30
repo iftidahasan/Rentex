@@ -221,6 +221,14 @@ export const reportApi = {
     query.set('endDate', params.endDate);
     return api.get(`/reports/owner-statement?${query}`);
   },
+  getOccupancyDashboard: (params?: { propertyId?: string; buildingId?: string; floorId?: string; status?: string }) => {
+    const query = new URLSearchParams();
+    if (params?.propertyId) query.set('propertyId', params.propertyId);
+    if (params?.buildingId) query.set('buildingId', params.buildingId);
+    if (params?.floorId) query.set('floorId', params.floorId);
+    if (params?.status) query.set('status', params.status);
+    return api.get(`/dashboard/occupancy${query.toString() ? `?${query}` : ''}`);
+  },
 };
 
 // Reminders

@@ -677,4 +677,139 @@ export async function reportRoutes(app: FastifyInstance) {
 
     return { success: true, data: { logs } };
   });
+
+  // ========== Occupancy Dashboard ==========
+  app.get('/api/dashboard/occupancy', async (request, reply) => {
+    const sessionId = request.cookies.session;
+    const user = requireOrgAccess(sessionId);
+    const db = getDatabase();
+
+    const query = z.object({
+      propertyId: z.string().uuid().optional(),
+      buildingId: z.string().uuid().optional(),
+      floorId: z.string().uuid().optional(),
+      status: z.enum(['vacant', 'occupied', 'maintenance']).optional(),
+    }).parse(request.query);
+
+    // Build WHERE clause for units
+    let unitWhere = 'WHERE ru.organization_id = ?';
+    const unitParams: unknown[] = [user.organization_id];
+
+    if (query.floorId) {
+      unitWhere += ' AND ru.floor_id = ?';
+      unitParams.push(query.floorId);
+    } else if (query.buildingId) {
+      unitWhere += ' AND f.building_id = ?';
+      unitParams.push(query.buildingId);
+    } else if (query.propertyId) {
+      unitWhere += ' AND p.id = ?';
+      unitParams.push(query.propertyId);
+    }
+    if (query.status) {
+      unitWhere += ' AND ru.occupancy_status = ?';
+      unitParams.push(query.status);
+    }
+
+    // Get units with tenant and agreement info
+    const units = db.prepare(`
+      SELECT
+        ru.id, ru.unit_number, ru.unit_type, ru.monthly_rent_paisa, ru.security_deposit_paisa, ru.occupancy_status,
+        f.id as floor_id, f.floor_label, f.sort_order as floor_order,
+        b.id as building_id, b.name as building_name,
+        p.id as property_id, p.name as property_name,
+        t.id as tenant_id, t.name as tenant_name, t.phone as tenant_phone,
+        ra.id as agreement_id, ra.start_date, ra.end_date
+      FROM rental_units ru
+      JOIN floors f ON ru.floor_id = f.id
+      JOIN buildings b ON f.building_id = b.id
+      JOIN properties p ON b.property_id = p.id
+      LEFT JOIN rental_agreements ra ON ru.id = ra.unit_id AND ra.status = 'active'
+      LEFT JOIN tenants t ON ra.tenant_id = t.id
+      ${unitWhere}
+      ORDER BY p.name, b.name, f.sort_order, ru.unit_number
+    `).all(...unitParams) as Array<{
+      id: string;
+      unit_number: string;
+      unit_type: string;
+      monthly_rent_paisa: number;
+      security_deposit_paisa: number;
+      occupancy_status: string;
+      floor_id: string;
+      floor_label: string;
+      floor_order: number;
+      building_id: string;
+      building_name: string;
+      property_id: string;
+      property_name: string;
+      tenant_id: string | null;
+      tenant_name: string | null;
+      tenant_phone: string | null;
+      agreement_id: string | null;
+      start_date: string | null;
+      end_date: string | null;
+    }>;
+
+    // Summary counts
+    const totalUnits = units.length;
+    const occupiedUnits = units.filter(u => u.occupancy_status === 'occupied').length;
+    const vacantUnits = units.filter(u => u.occupancy_status === 'vacant').length;
+    const maintenanceUnits = units.filter(u => u.occupancy_status === 'maintenance').length;
+    const occupancyRate = totalUnits > 0 ? Math.round((occupiedUnits / totalUnits) * 1000) / 10 : 0;
+
+    // Filter options - properties, buildings, floors for dropdowns
+    const properties = db.prepare(`
+      SELECT id, name FROM properties
+      WHERE organization_id = ? AND status = 'active'
+      ORDER BY name
+    `).all(user.organization_id) as Array<{ id: string; name: string }>;
+
+    let buildingWhere = 'WHERE b.organization_id = ?';
+    const buildingParams: unknown[] = [user.organization_id];
+    if (query.propertyId) {
+      buildingWhere += ' AND b.property_id = ?';
+      buildingParams.push(query.propertyId);
+    }
+    const buildings = db.prepare(`
+      SELECT id, name, property_id FROM buildings
+      ${buildingWhere}
+      ORDER BY name
+    `).all(...buildingParams) as Array<{ id: string; name: string; property_id: string }>;
+
+    let floorWhere = 'WHERE f.organization_id = ?';
+    const floorParams: unknown[] = [user.organization_id];
+    if (query.buildingId) {
+      floorWhere += ' AND f.building_id = ?';
+      floorParams.push(query.buildingId);
+    } else if (query.propertyId) {
+      floorWhere += ' AND b.property_id = ?';
+      floorParams.push(query.propertyId);
+    }
+    const floors = db.prepare(`
+      SELECT f.id, f.floor_label, f.building_id, b.name as building_name
+      FROM floors f
+      JOIN buildings b ON f.building_id = b.id
+      ${floorWhere}
+      ORDER BY b.name, f.sort_order
+    `).all(...floorParams) as Array<{ id: string; floor_label: string; building_id: string; building_name: string }>;
+
+    return {
+      success: true,
+      data: {
+        units,
+        summary: {
+          totalUnits,
+          occupiedUnits,
+          vacantUnits,
+          maintenanceUnits,
+          occupancyRate,
+        },
+        filters: {
+          properties,
+          buildings,
+          floors,
+          applied: query,
+        },
+      },
+    };
+  });
 }

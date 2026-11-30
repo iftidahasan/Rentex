@@ -13,6 +13,7 @@ import { PaymentsPage } from './pages/PaymentsPage';
 import { ExpensesPage } from './pages/ExpensesPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { OccupancyDashboardPage } from './pages/OccupancyDashboardPage';
 import { Layout } from './components/Layout';
 import { LoadingSpinner } from './components/LoadingSpinner';
 import { ToastProvider } from './components/Toaster';
@@ -47,6 +48,7 @@ function AppRoutes() {
         <ExpensesPage path="/expenses" />
         <ReportsPage path="/reports" />
         <SettingsPage path="/settings" />
+        <OccupancyDashboardPage path="/occupancy" />
         <DashboardPage default />
       </Router>
     </Layout>
