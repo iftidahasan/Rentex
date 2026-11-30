@@ -143,6 +143,32 @@ describe('HTTP API End-to-End Integration', () => {
       occupied_units: 0,
     });
 
+    // Occupancy dashboard must return the org's units and filter options (regression: buildings query alias)
+    const occupancyRes = await app.inject({
+      method: 'GET',
+      url: '/api/dashboard/occupancy',
+      headers: { cookie: org1Cookie },
+    });
+    expect(occupancyRes.statusCode).toBe(200);
+    expect(occupancyRes.json().data.summary).toMatchObject({
+      totalUnits: 1,
+      occupiedUnits: 0,
+      vacantUnits: 1,
+      occupancyRate: 0,
+    });
+    expect(occupancyRes.json().data.filters.buildings).toHaveLength(1);
+    expect(occupancyRes.json().data.filters.floors).toHaveLength(1);
+    expect(occupancyRes.json().data.units[0]).toMatchObject({ unit_number: 'A1', building_name: 'Tower A' });
+
+    const org2Occupancy = await app.inject({
+      method: 'GET',
+      url: '/api/dashboard/occupancy',
+      headers: { cookie: org2Cookie },
+    });
+    expect(org2Occupancy.statusCode).toBe(200);
+    expect(org2Occupancy.json().data.summary.totalUnits).toBe(0);
+    expect(org2Occupancy.json().data.units).toHaveLength(0);
+
     const tenantRes = await app.inject({
       method: 'POST',
       url: '/api/tenants',

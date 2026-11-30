@@ -312,113 +312,126 @@ export function PropertiesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="page-header flex flex-col sm:flex-row sm:items-center gap-4">
+      <div className="page-header">
         <div>
-          <h1 className="page-title">Properties & Portfolio</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
-            {owners.length} owner{owners.length === 1 ? '' : 's'} · {properties.length} propert{properties.length === 1 ? 'y' : 'ies'}
+          <h1 className="page-title">Properties</h1>
+          <p className="page-subtitle">
+            {owners.length} owner{owners.length === 1 ? '' : 's'} · {properties.length} propert{properties.length === 1 ? 'y' : 'ies'} · buildings and floors in one portfolio view.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={openOwnersModal} className="btn-secondary">
-            <UsersIcon className="w-4 h-4 mr-2" /> Manage Owners ({owners.length})
+            <UsersIcon /> Owners ({owners.length})
           </button>
           <button type="button" onClick={openCreateModal} className="btn-primary">
-            <PlusIcon className="w-5 h-5 mr-2" /> Add Property
+            <PlusIcon /> Add property
           </button>
         </div>
       </div>
 
-      <div className="grid lg:grid-cols-3 gap-6">
+      <div className="grid gap-6 lg:grid-cols-3">
         {/* Properties List */}
-        <div className="lg:col-span-1 card">
-          <div className="p-4 border-b border-gray-200 dark:border-gray-700">
-            <h2 className="font-semibold text-gray-900 dark:text-white">Properties</h2>
+        <div className="card overflow-hidden lg:col-span-1">
+          <div className="card-header">
+            <div>
+              <h2 className="card-title">Portfolio</h2>
+              <p className="card-subtitle">Select a property to manage its buildings</p>
+            </div>
           </div>
-          <div className="divide-y divide-gray-200 dark:divide-gray-700">
-            {properties.map((prop) => (
-              <div
-                key={prop.id}
-                role="button"
-                tabIndex={0}
-                onClick={() => handlePropertyClick(prop)}
-                onKeyDown={(e: KeyboardEvent) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    handlePropertyClick(prop);
-                  }
-                }}
-                className={`w-full p-4 text-left cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors ${
-                  selectedProperty?.id === prop.id ? 'bg-primary-50 dark:bg-primary-900/20 border-l-4 border-primary-500' : ''
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex-1 min-w-0">
-                    <p className="font-medium text-gray-900 dark:text-white truncate">{prop.name}</p>
-                    <p className="text-xs text-primary-600 dark:text-primary-400 truncate mt-0.5">Owner: {prop.owner_name}</p>
-                    <p className="text-sm text-gray-500 dark:text-gray-400 truncate mt-0.5">{prop.address}</p>
-                    <div className="flex items-center gap-2 mt-2">
-                      <span className={`badge ${getTypeBadge(prop.property_type)}`}>{prop.property_type}</span>
-                      <span className={`badge ${getStatusBadge(prop.status)}`}>{prop.status}</span>
+          <div className="divide-y divide-ink-100 dark:divide-ink-800">
+            {properties.map((prop) => {
+              const isSelected = selectedProperty?.id === prop.id;
+              return (
+                <div
+                  key={prop.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => handlePropertyClick(prop)}
+                  onKeyDown={(e: KeyboardEvent) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handlePropertyClick(prop);
+                    }
+                  }}
+                  className={`group cursor-pointer border-l-2 px-4 py-3.5 text-left transition-colors ${
+                    isSelected
+                      ? 'border-brand-600 bg-brand-50/60 dark:border-brand-400 dark:bg-brand-500/10'
+                      : 'border-transparent hover:bg-ink-50 dark:hover:bg-ink-800/50'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[13.5px] font-medium text-ink-900 dark:text-white">{prop.name}</p>
+                      <p className="mt-0.5 truncate text-[12px] text-brand-700 dark:text-brand-300">{prop.owner_name}</p>
+                      <p className="mt-0.5 truncate text-[12px] text-ink-500 dark:text-ink-400">{prop.address}</p>
                     </div>
                   </div>
+                  <div className="mt-2 flex items-center gap-1.5">
+                    <span className={`badge ${getTypeBadge(prop.property_type)}`}>{prop.property_type}</span>
+                    <span className={`badge ${getStatusBadge(prop.status)}`}>{prop.status}</span>
+                  </div>
+                  <div className="mt-2.5 flex items-center gap-1 border-t border-ink-100 pt-2 dark:border-ink-800">
+                    <button
+                      type="button"
+                      onClick={(e: Event) => { e.stopPropagation(); openEditModal(prop); }}
+                      className="btn-icon h-7 w-7"
+                      aria-label="Edit property"
+                      title="Edit property"
+                    >
+                      <EditIcon />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e: Event) => { e.stopPropagation(); setShowDeleteConfirm(prop.id); }}
+                      className="btn-icon h-7 w-7 text-red-600 hover:border-red-200 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:border-red-500/30 dark:hover:bg-red-500/10"
+                      aria-label="Delete property"
+                      title="Delete property"
+                    >
+                      <TrashIcon />
+                    </button>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2 mt-3 pt-2 border-t border-gray-100 dark:border-gray-800">
-                  <button
-                    type="button"
-                    onClick={(e: Event) => { e.stopPropagation(); openEditModal(prop); }}
-                    className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500"
-                    aria-label="Edit property"
-                  >
-                    <EditIcon className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={(e: Event) => { e.stopPropagation(); setShowDeleteConfirm(prop.id); }}
-                    className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500 hover:text-red-500"
-                    aria-label="Delete property"
-                  >
-                    <TrashIcon className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
             {properties.length === 0 && (
-              <div className="p-8 text-center text-gray-500 dark:text-gray-400">
-                No properties yet. Click "Add Property" to create one.
+              <div className="empty-state">
+                <div className="empty-state-icon">
+                  <BuildingIcon />
+                </div>
+                <p className="empty-state-title">No properties yet</p>
+                <p className="empty-state-description">Add a property to start organising buildings, floors and units.</p>
               </div>
             )}
           </div>
         </div>
 
         {/* Buildings List */}
-        <div className="lg:col-span-2 card">
-          <div className="p-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between gap-2">
+        <div className="card overflow-hidden lg:col-span-2">
+          <div className="card-header">
             <div>
-              <h2 className="font-semibold text-gray-900 dark:text-white">
-                {selectedProperty ? `Buildings in ${selectedProperty.name}` : 'Select a property to view buildings'}
+              <h2 className="card-title">
+                {selectedProperty ? selectedProperty.name : 'Buildings'}
               </h2>
-              {selectedProperty && (
-                <p className="text-xs text-gray-500 dark:text-gray-400">Owner: {selectedProperty.owner_name}</p>
-              )}
+              <p className="card-subtitle">
+                {selectedProperty ? `Owner · ${selectedProperty.owner_name}` : 'Select a property to view its buildings'}
+              </p>
             </div>
             {selectedProperty && (
-              <button
-                type="button"
-                onClick={openBuildingCreateModal}
-                className="btn-secondary text-sm"
-              >
-                <PlusIcon className="w-4 h-4 mr-1" /> Add Building
+              <button type="button" onClick={openBuildingCreateModal} className="btn-secondary btn-sm">
+                <PlusIcon /> Add building
               </button>
             )}
           </div>
 
           {selectedProperty ? (
-            <div className="p-4">
+            <div className="p-5">
               {buildings.length === 0 ? (
-                <div className="text-center py-12 text-gray-500 dark:text-gray-400">
-                  <BuildingIcon className="w-12 h-12 mx-auto mb-4 opacity-50" />
-                  <p>No buildings yet. Click "Add Building" to create one.</p>
+                <div className="empty-state">
+                  <div className="empty-state-icon">
+                    <BuildingIcon />
+                  </div>
+                  <p className="empty-state-title">No buildings yet</p>
+                  <p className="empty-state-description">Add a building to this property, then create floors and units inside it.</p>
                 </div>
               ) : (
                 <div className="grid gap-4 md:grid-cols-2">
@@ -428,54 +441,56 @@ export function PropertiesPage() {
                     const occupiedUnits = building.occupied_units ?? 0;
                     const occupancyPct = unitCount > 0 ? Math.round((occupiedUnits / unitCount) * 100) : 0;
                     return (
-                      <div key={building.id} className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg space-y-3">
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <p className="font-medium text-gray-900 dark:text-white">{building.name}</p>
-                            <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+                      <div key={building.id} className="space-y-3 rounded-lg border border-ink-200 p-4 dark:border-ink-800">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="truncate text-[13.5px] font-medium text-ink-900 dark:text-white">{building.name}</p>
+                            <p className="mt-0.5 text-[12px] text-ink-500 dark:text-ink-400">
                               {floorCount} floor{floorCount === 1 ? '' : 's'} · {unitCount} unit{unitCount === 1 ? '' : 's'}
                             </p>
                           </div>
-                          <div className="text-right">
-                            <p className="text-sm font-medium text-gray-900 dark:text-white tabular-nums">
+                          <div className="w-28 flex-shrink-0 text-right">
+                            <p className="text-[12px] font-medium tabular-nums text-ink-700 dark:text-ink-200">
                               {occupiedUnits} / {unitCount} occupied
                             </p>
-                            <div className="w-28 h-2 bg-gray-200 dark:bg-gray-700 rounded-full mt-1 overflow-hidden">
-                              <div className="h-full bg-primary-600 rounded-full" style={{ width: `${occupancyPct}%` }} />
+                            <div className="progress mt-1.5">
+                              <div className="progress-bar" style={{ width: `${occupancyPct}%` }} />
                             </div>
                           </div>
                         </div>
 
-                        <div className="flex items-center justify-between pt-2 border-t border-gray-100 dark:border-gray-800">
+                        <div className="flex items-center justify-between border-t border-ink-100 pt-2.5 dark:border-ink-800">
                           <div className="flex items-center gap-2">
                             <button
                               type="button"
                               onClick={() => openAddFloorModal(building)}
-                              className="text-xs font-medium text-primary-600 dark:text-primary-400 hover:underline"
+                              className="btn-link text-[12px]"
                             >
-                              + Add Floor
+                              + Add floor
                             </button>
-                            <span className="text-gray-300 dark:text-gray-600">·</span>
-                            <a href="/units" className="text-xs font-medium text-gray-600 dark:text-gray-300 hover:underline">
-                              View Units
+                            <span className="text-ink-300 dark:text-ink-600">·</span>
+                            <a href="/units" className="btn-link text-[12px] text-ink-500 hover:text-ink-800 dark:text-ink-400 dark:hover:text-ink-100">
+                              View units
                             </a>
                           </div>
                           <div className="flex items-center gap-1">
                             <button
                               type="button"
                               onClick={() => openBuildingEditModal(building)}
-                              className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500"
+                              className="btn-icon h-7 w-7"
                               aria-label="Edit building"
+                              title="Edit building"
                             >
-                              <EditIcon className="w-4 h-4" />
+                              <EditIcon />
                             </button>
                             <button
                               type="button"
                               onClick={() => setShowDeleteBuildingConfirm(building.id)}
-                              className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500 hover:text-red-500"
+                              className="btn-icon h-7 w-7 text-red-600 hover:border-red-200 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:border-red-500/30 dark:hover:bg-red-500/10"
                               aria-label="Delete building"
+                              title="Delete building"
                             >
-                              <TrashIcon className="w-4 h-4" />
+                              <TrashIcon />
                             </button>
                           </div>
                         </div>
@@ -486,9 +501,12 @@ export function PropertiesPage() {
               )}
             </div>
           ) : (
-            <div className="p-12 text-center text-gray-500 dark:text-gray-400">
-              <BuildingIcon className="w-16 h-16 mx-auto mb-4 opacity-30" />
-              <p>Select a property from the list to view its buildings</p>
+            <div className="empty-state py-16">
+              <div className="empty-state-icon">
+                <BuildingIcon />
+              </div>
+              <p className="empty-state-title">No property selected</p>
+              <p className="empty-state-description">Pick a property from the portfolio list to review its buildings and occupancy.</p>
             </div>
           )}
         </div>

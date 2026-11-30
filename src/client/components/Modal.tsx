@@ -27,14 +27,14 @@ export function Modal({ isOpen, onClose, title, children, size = 'md', showClose
           {showClose && (
             <button
               onClick={onClose}
-              className="p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+              className="-mr-1 rounded-md p-1.5 text-ink-400 transition-colors hover:bg-ink-100 hover:text-ink-700 dark:hover:bg-ink-800 dark:hover:text-ink-200"
               aria-label="Close"
             >
-              <XIcon className="w-5 h-5" />
+              <XIcon className="w-[18px] h-[18px]" />
             </button>
           )}
         </div>
-        <div className="modal-body max-h-[70vh] overflow-y-auto">
+        <div className="modal-body max-h-[74vh] overflow-y-auto">
           {children}
         </div>
       </div>
@@ -47,25 +47,37 @@ function XIcon({ className }: { className?: string }) {
 }
 
 /* Form helper components for consistent styling */
+let fieldIdCounter = 0;
+function generateFieldId() {
+  return `field-${++fieldIdCounter}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
 interface FormFieldProps {
   label: string;
   required?: boolean;
   hint?: string;
   error?: string;
-  children: ComponentChildren;
+  children: ComponentChildren | ((props: { fieldId: string; errorId?: string; hintId?: string; describedBy?: string }) => ComponentChildren);
   className?: string;
 }
 
 export function FormField({ label, required, hint, error, children, className }: FormFieldProps) {
+  const fieldId = generateFieldId();
+  const errorId = error ? `${fieldId}-error` : undefined;
+  const hintId = hint && !error ? `${fieldId}-hint` : undefined;
+  const describedBy = [errorId, hintId].filter(Boolean).join(' ') || undefined;
+
+  const renderProps = { fieldId, errorId, hintId, describedBy, labelId: `${fieldId}-label` };
+
   return (
     <div className={`form-field ${className || ''}`}>
-      <label className="form-label">
+      <label id={renderProps.labelId} className="form-label">
         {label}
         {required && <span className="form-required" aria-hidden="true">*</span>}
       </label>
-      {children}
-      {error && <p className="form-error" role="alert">{error}</p>}
-      {hint && !error && <p className="form-hint">{hint}</p>}
+      {typeof children === 'function' ? children(renderProps) : children}
+      {error && <p id={errorId} className="form-error" role="alert">{error}</p>}
+      {hint && !error && <p id={hintId} className="form-hint">{hint}</p>}
     </div>
   );
 }

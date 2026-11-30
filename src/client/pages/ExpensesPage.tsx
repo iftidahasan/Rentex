@@ -5,6 +5,7 @@ import { showToast } from '../components/Toaster';
 import { PageSkeleton } from '../components/LoadingSpinner';
 import { Modal } from '../components/Modal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { MobileCardList } from '../components/MobileCardList';
 
 interface Expense {
   id: string;
@@ -177,32 +178,35 @@ export function ExpensesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="page-header flex flex-col sm:flex-row sm:items-center gap-4">
-        <h1 className="page-title">Expenses</h1>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Expenses</h1>
+          <p className="page-subtitle">Operating costs and property upkeep, recorded against each property.</p>
+        </div>
         <div className="flex gap-2">
-          <button onClick={openCreateModal} className="btn-primary">
-            <PlusIcon className="w-5 h-5 mr-2" /> Record Expense
-          </button>
           <button onClick={() => setShowCategoryModal(true)} className="btn-secondary">
-            <TagIcon className="w-5 h-5 mr-2" /> Categories
+            <TagIcon /> Categories
+          </button>
+          <button onClick={openCreateModal} className="btn-primary">
+            <PlusIcon /> Record expense
           </button>
         </div>
       </div>
 
       {/* Filters */}
-      <div className="card p-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="toolbar">
+        <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="form-group">
             <label htmlFor="propertyId" className="label">Property</label>
             <select id="propertyId" className="input" value={filters.propertyId} onChange={(e: Event) => setFilters({ ...filters, propertyId: (e.currentTarget as HTMLSelectElement).value })}>
-              <option value="">All Properties</option>
+              <option value="">All properties</option>
               {properties.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           </div>
           <div className="form-group">
             <label htmlFor="categoryId" className="label">Category</label>
             <select id="categoryId" className="input" value={filters.categoryId} onChange={(e: Event) => setFilters({ ...filters, categoryId: (e.currentTarget as HTMLSelectElement).value })}>
-              <option value="">All Categories</option>
+              <option value="">All categories</option>
               {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </div>
@@ -215,10 +219,13 @@ export function ExpensesPage() {
             <input id="endDate" type="date" className="input" value={filters.endDate} onChange={(e: Event) => setFilters({ ...filters, endDate: (e.currentTarget as HTMLInputElement).value })} />
           </div>
         </div>
+        <div className="flex items-center justify-end pb-1.5 pl-1 text-[12px] text-ink-500 dark:text-ink-400">
+          {expenses.length} expense{expenses.length === 1 ? '' : 's'}
+        </div>
       </div>
 
       {/* Expenses Table */}
-      <div className="card">
+      <div className="card hidden lg:block">
         <div className="table-container">
           <table className="table">
             <thead>
@@ -227,32 +234,32 @@ export function ExpensesPage() {
                 <th>Property</th>
                 <th>Unit</th>
                 <th>Category</th>
-                <th>Amount</th>
+                <th className="text-right">Amount</th>
                 <th>Description</th>
                 <th>Reference</th>
                 <th>Status</th>
-                <th className="w-16">Actions</th>
+                <th className="text-right">Actions</th>
               </tr>
             </thead>
             <tbody>
               {expenses.map((expense) => (
                 <tr key={expense.id}>
-                  <td>{formatDate(expense.expense_date)}</td>
-                  <td className="font-medium">{expense.property_name}</td>
-                  <td>{expense.unit_number || '-'}</td>
+                  <td className="whitespace-nowrap text-[12.5px] text-ink-500 dark:text-ink-400">{formatDate(expense.expense_date)}</td>
+                  <td className="cell-primary">{expense.property_name}</td>
+                  <td className="text-[12.5px]">{expense.unit_number || '—'}</td>
                   <td><span className="badge badge-info">{expense.category_name}</span></td>
-                  <td className="font-medium">{formatCurrency(expense.amount_paisa)}</td>
-                  <td className="max-w-xs truncate">{expense.description}</td>
-                  <td>{expense.receipt_reference || '-'}</td>
+                  <td className="money whitespace-nowrap text-right">{formatCurrency(expense.amount_paisa)}</td>
+                  <td className="max-w-xs truncate text-[12.5px] text-ink-500 dark:text-ink-400">{expense.description}</td>
+                  <td className="cell-mono">{expense.receipt_reference || '—'}</td>
                   <td><span className={`badge ${expense.status === 'recorded' ? 'badge-success' : 'badge-danger'}`}>{expense.status}</span></td>
                   <td>
-                    <div className="flex items-center gap-1">
-                      <button onClick={() => openEditModal(expense)} className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-800" aria-label="Edit">
-                        <EditIcon className="w-4 h-4 text-gray-400" />
+                    <div className="flex items-center justify-end gap-1">
+                      <button onClick={() => openEditModal(expense)} className="btn-icon h-8 w-8" aria-label="Edit expense" title="Edit expense">
+                        <EditIcon />
                       </button>
                       {expense.status === 'recorded' && (
-                        <button onClick={() => setShowDeleteConfirm(expense.id)} className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-800 text-red-500" aria-label="Void" title="Void">
-                          <BanIcon className="w-4 h-4" />
+                        <button onClick={() => setShowDeleteConfirm(expense.id)} className="btn-icon h-8 w-8 text-red-600 hover:border-red-200 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:border-red-500/30 dark:hover:bg-red-500/10" aria-label="Void expense" title="Void expense">
+                          <BanIcon />
                         </button>
                       )}
                     </div>
@@ -261,8 +268,14 @@ export function ExpensesPage() {
               ))}
               {expenses.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="text-center py-12 text-gray-500 dark:text-gray-400">
-                    No expenses found. Click "Record Expense" to create one.
+                  <td colSpan={9} className="py-12">
+                    <div className="empty-state">
+                      <div className="empty-state-icon">
+                        <ReceiptIcon />
+                      </div>
+                      <p className="empty-state-title">No expenses recorded</p>
+                      <p className="empty-state-description">Log maintenance, utilities and other property costs to track net income.</p>
+                    </div>
                   </td>
                 </tr>
               )}
@@ -270,6 +283,53 @@ export function ExpensesPage() {
           </table>
         </div>
       </div>
+
+      {/* Mobile Expense Cards */}
+      <MobileCardList
+        items={expenses}
+        renderCard={(expense) => (
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[12.5px] tabular-nums text-ink-500 dark:text-ink-400">{formatDate(expense.expense_date)}</span>
+              <span className={`badge ${expense.status === 'recorded' ? 'badge-success' : 'badge-danger'}`}>{expense.status}</span>
+            </div>
+            <div>
+              <p className="font-medium">{expense.property_name}</p>
+              <p className="text-[12.5px] text-ink-500 dark:text-ink-400">
+                {expense.unit_number ? `Unit ${expense.unit_number}` : 'Common / property-wide'}
+              </p>
+            </div>
+            <div className="flex items-end justify-between gap-3 border-t border-ink-100 pt-2.5 dark:border-ink-800">
+              <span className="badge badge-info">{expense.category_name}</span>
+              <span className="money whitespace-nowrap text-[14px] font-semibold">{formatCurrency(expense.amount_paisa)}</span>
+            </div>
+            <p className="line-clamp-2 text-[12.5px] text-ink-500 dark:text-ink-400">{expense.description}</p>
+            {expense.receipt_reference && <p className="cell-mono">Ref: {expense.receipt_reference}</p>}
+          </div>
+        )}
+        secondaryActions={(expense) => [
+          {
+            label: 'Edit expense',
+            icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>`,
+            onClick: () => openEditModal(expense),
+          },
+          ...(expense.status === 'recorded' ? [{
+            label: 'Void expense',
+            icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>`,
+            onClick: () => setShowDeleteConfirm(expense.id),
+            danger: true,
+          }] : []),
+        ]}
+        emptyState={
+          <div className="empty-state">
+            <div className="empty-state-icon">
+              <ReceiptIcon />
+            </div>
+            <p className="empty-state-title">No expenses recorded</p>
+            <p className="empty-state-description">Log maintenance, utilities and other property costs to track net income.</p>
+          </div>
+        }
+      />
 
       {/* Expense Modal */}
       <Modal isOpen={showModal} onClose={() => setShowModal(false)} title={editingExpense ? 'Edit Expense' : 'Record Expense'}>
@@ -335,11 +395,11 @@ export function ExpensesPage() {
             <label htmlFor="categoryName" className="label">New Category</label>
             <input id="categoryName" type="text" className="input" value={categoryName} onChange={(e: Event) => setCategoryName((e.currentTarget as HTMLInputElement).value)} placeholder="e.g., Maintenance, Repairs" />
           </div>
-          <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
-            <h4 className="font-medium mb-2">Existing Categories</h4>
-            <ul className="space-y-2 max-h-40 overflow-y-auto">
+          <div className="border-t border-ink-200 pt-4 dark:border-ink-800">
+            <h4 className="mb-2 text-[13px] font-semibold text-ink-900 dark:text-white">Existing categories</h4>
+            <ul className="max-h-40 space-y-1.5 overflow-y-auto">
               {categories.map((cat) => (
-                <li key={cat.id} className="flex items-center justify-between p-2 bg-gray-50 dark:bg-gray-800 rounded">
+                <li key={cat.id} className="flex items-center justify-between rounded-lg bg-ink-50 px-3 py-2 text-[13px] dark:bg-ink-800">
                   <span>{cat.name}</span>
                 </li>
               ))}
@@ -380,4 +440,8 @@ function EditIcon({ className }: { className?: string }) {
 
 function BanIcon({ className }: { className?: string }) {
   return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>;
+}
+
+function ReceiptIcon({ className }: { className?: string }) {
+  return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.6} d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z" /></svg>;
 }

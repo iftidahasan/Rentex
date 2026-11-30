@@ -5,6 +5,7 @@ import { showToast } from '../components/Toaster';
 import { PageSkeleton } from '../components/LoadingSpinner';
 import { Modal, FormField, FormGrid, FormSection, FormActions, Input, Select } from '../components/Modal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { MobileCardList } from '../components/MobileCardList';
 
 interface Unit {
   id: string;
@@ -188,25 +189,28 @@ export function UnitsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="page-header flex flex-col sm:flex-row sm:items-center gap-4">
-        <h1 className="page-title">Rental Units</h1>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Rental units</h1>
+          <p className="page-subtitle">Every unit across your buildings, with rent, deposit and occupancy status.</p>
+        </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={openCreateFloorModal} className="btn-secondary">
-            <PlusIcon className="w-4 h-4 mr-1.5" /> Add Floor
+            <PlusIcon /> Add floor
           </button>
           <button type="button" onClick={openCreateModal} className="btn-primary">
-            <PlusIcon className="w-5 h-5 mr-2" /> Add Unit
+            <PlusIcon /> Add unit
           </button>
         </div>
       </div>
 
       {/* Filters */}
-      <div className="card p-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="toolbar">
+        <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="form-group mb-0">
             <label htmlFor="status" className="label">Status</label>
             <select id="status" className="input" value={filters.status} onChange={(e: Event) => setFilters({ ...filters, status: (e.currentTarget as HTMLSelectElement).value })}>
-              <option value="">All Statuses</option>
+              <option value="">All statuses</option>
               <option value="vacant">Vacant</option>
               <option value="occupied">Occupied</option>
               <option value="maintenance">Maintenance</option>
@@ -215,7 +219,7 @@ export function UnitsPage() {
           <div className="form-group mb-0">
             <label htmlFor="property" className="label">Property</label>
             <select id="property" className="input" value={filters.propertyId} onChange={(e: Event) => setFilters({ ...filters, propertyId: (e.currentTarget as HTMLSelectElement).value, buildingId: '', floorId: '' })}>
-              <option value="">All Properties</option>
+              <option value="">All properties</option>
               {properties.map((p) => (
                 <option key={p.id} value={p.id}>{p.name}</option>
               ))}
@@ -224,7 +228,7 @@ export function UnitsPage() {
           <div className="form-group mb-0">
             <label htmlFor="building" className="label">Building</label>
             <select id="building" className="input" value={filters.buildingId} onChange={(e: Event) => setFilters({ ...filters, buildingId: (e.currentTarget as HTMLSelectElement).value, floorId: '' })}>
-              <option value="">All Buildings</option>
+              <option value="">All buildings</option>
               {visibleBuildings.map((b) => (
                 <option key={b.id} value={b.id}>{b.name}</option>
               ))}
@@ -233,49 +237,52 @@ export function UnitsPage() {
           <div className="form-group mb-0">
             <label htmlFor="floor" className="label">Floor</label>
             <select id="floor" className="input" value={filters.floorId} onChange={(e: Event) => setFilters({ ...filters, floorId: (e.currentTarget as HTMLSelectElement).value })}>
-              <option value="">All Floors</option>
+              <option value="">All floors</option>
               {visibleFloors.map((floor) => (
                 <option key={floor.id} value={floor.id}>{floor.building_name} - {floor.floor_label}</option>
               ))}
             </select>
           </div>
         </div>
+        <div className="flex items-center justify-end pb-1.5 pl-1 text-[12px] text-ink-500 dark:text-ink-400">
+          {units.length} unit{units.length === 1 ? '' : 's'}
+        </div>
       </div>
 
       {/* Units Table */}
-      <div className="card">
+      <div className="card hidden lg:block">
         <div className="table-container">
           <table className="table">
             <thead>
               <tr>
                 <th>Unit</th>
-                <th>Property / Building / Floor</th>
+                <th>Property / building / floor</th>
                 <th>Type</th>
-                <th>Monthly Rent</th>
-                <th>Deposit</th>
+                <th className="text-right">Monthly rent</th>
+                <th className="text-right">Deposit</th>
                 <th>Status</th>
-                <th className="w-24">Actions</th>
+                <th className="text-right">Actions</th>
               </tr>
             </thead>
             <tbody>
               {units.map((unit) => (
                 <tr key={unit.id}>
-                  <td className="font-medium">{unit.unit_number}</td>
+                  <td className="cell-primary whitespace-nowrap">{unit.unit_number}</td>
                   <td>
-                    <div className="font-medium">{unit.property_name}</div>
-                    <div className="text-sm text-gray-500 dark:text-gray-400">{unit.building_name} · {unit.floor_label}</div>
+                    <div className="text-[13px] text-ink-900 dark:text-ink-100">{unit.property_name}</div>
+                    <div className="cell-muted">{unit.building_name} · {unit.floor_label}</div>
                   </td>
-                  <td><span className="badge badge-gray">{unit.unit_type}</span></td>
-                  <td className="money">{formatCurrency(unit.monthly_rent_paisa)}</td>
-                  <td className="money">{formatCurrency(unit.security_deposit_paisa)}</td>
+                  <td><span className="badge badge-gray capitalize">{unit.unit_type}</span></td>
+                  <td className="money whitespace-nowrap text-right">{formatCurrency(unit.monthly_rent_paisa)}</td>
+                  <td className="money whitespace-nowrap text-right text-ink-500 dark:text-ink-400">{formatCurrency(unit.security_deposit_paisa)}</td>
                   <td><span className={`badge ${getStatusBadge(unit.occupancy_status)}`}>{unit.occupancy_status}</span></td>
                   <td>
-                    <div className="flex items-center gap-1">
-                      <button type="button" onClick={() => openEditModal(unit)} className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-800" aria-label="Edit">
-                        <EditIcon className="w-4 h-4 text-gray-400" />
+                    <div className="flex items-center justify-end gap-1">
+                      <button type="button" onClick={() => openEditModal(unit)} className="btn-icon h-8 w-8" aria-label="Edit unit" title="Edit unit">
+                        <EditIcon />
                       </button>
-                      <button type="button" onClick={() => setShowDeleteConfirm(unit.id)} className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-800" aria-label="Delete">
-                        <TrashIcon className="w-4 h-4 text-gray-400 hover:text-red-500" />
+                      <button type="button" onClick={() => setShowDeleteConfirm(unit.id)} className="btn-icon h-8 w-8 text-red-600 hover:border-red-200 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:border-red-500/30 dark:hover:bg-red-500/10" aria-label="Delete unit" title="Delete unit">
+                        <TrashIcon />
                       </button>
                     </div>
                   </td>
@@ -283,8 +290,14 @@ export function UnitsPage() {
               ))}
               {units.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="text-center py-12 text-gray-500 dark:text-gray-400">
-                    No units found. Click "Add Unit" to create one.
+                  <td colSpan={7} className="py-12">
+                    <div className="empty-state">
+                      <div className="empty-state-icon">
+                        <DoorIcon />
+                      </div>
+                      <p className="empty-state-title">No units found</p>
+                      <p className="empty-state-description">Add floors and units to a property so you can start renting them out.</p>
+                    </div>
                   </td>
                 </tr>
               )}
@@ -292,6 +305,54 @@ export function UnitsPage() {
           </table>
         </div>
       </div>
+
+      {/* Mobile Unit Cards */}
+      <MobileCardList
+        items={units}
+        renderCard={(unit) => (
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-3">
+              <span className="cell-primary">{unit.unit_number}</span>
+              <span className={`badge ${getStatusBadge(unit.occupancy_status)}`}>{unit.occupancy_status}</span>
+            </div>
+            <p className="text-[12.5px] text-ink-500 dark:text-ink-400">
+              {unit.property_name} · {unit.building_name} · {unit.floor_label}
+            </p>
+            <div className="flex items-end justify-between gap-3 border-t border-ink-100 pt-2.5 dark:border-ink-800">
+              <div className="min-w-0">
+                <span className="text-[11px] uppercase tracking-wide text-ink-400 dark:text-ink-500">Monthly rent</span>
+                <div className="money whitespace-nowrap text-[13px]">{formatCurrency(unit.monthly_rent_paisa)}</div>
+              </div>
+              <div className="min-w-0 text-right">
+                <span className="text-[11px] uppercase tracking-wide text-ink-400 dark:text-ink-500">Deposit</span>
+                <div className="money whitespace-nowrap text-[13px] text-ink-500 dark:text-ink-400">{formatCurrency(unit.security_deposit_paisa)}</div>
+              </div>
+            </div>
+          </div>
+        )}
+        secondaryActions={(unit) => [
+          {
+            label: 'Edit unit',
+            icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>`,
+            onClick: () => openEditModal(unit),
+          },
+          {
+            label: 'Delete unit',
+            icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>`,
+            onClick: () => setShowDeleteConfirm(unit.id),
+            danger: true,
+          },
+        ]}
+        emptyState={
+          <div className="empty-state">
+            <div className="empty-state-icon">
+              <DoorIcon />
+            </div>
+            <p className="empty-state-title">No units found</p>
+            <p className="empty-state-description">Add floors and units to a property so you can start renting them out.</p>
+          </div>
+        }
+      />
 
       {/* Unit Modal */}
       <Modal isOpen={showModal} onClose={() => setShowModal(false)} title={editingUnit ? 'Edit Unit' : 'Add Unit'}>
@@ -447,4 +508,8 @@ function EditIcon({ className }: { className?: string }) {
 
 function TrashIcon({ className }: { className?: string }) {
   return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>;
+}
+
+function DoorIcon({ className }: { className?: string }) {
+  return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.6} d="M3 21h18M6 21V4a1 1 0 011-1h10a1 1 0 011 1v17M14 12h.01" /></svg>;
 }

@@ -322,3 +322,29 @@ Record dated, factual progress. Include files changed, tests run, outcomes and b
 - **Result:** All T6 regression tests passing. Critical gaps from Phase 2 audit now covered. Test count increased from 45→50.
 - **Blockers/risks:** WF-5 occupancy drift on unit swap remains (documented in test); `FEEDBACK.md` still needs external reviewers (`T7`); optional T8–T11 deferred pending time.
 - **Next:** Await user review. Then proceed to optional T8–T10 (favicon, receipt, 1-click actions) or external feedback sprint (`T7`) as time permits. Do not create Checkpoint Commit 2 until user review.
+
+### 2026-12-01 — v2 Screenshots: 1920x1080 desktop + iPhone 15 mobile for all pages
+- **Completed:**
+  - Captured full v2 screenshot set after the professional SaaS redesign:
+    - Desktop: 1920x1080 (DPR 1) — 14 images including login, register, dashboard, properties, units, tenants, agreements, invoices, payments, expenses, reports, occupancy, settings, and the invoice reminder modal
+    - Mobile: iPhone 15 native 393x852 viewport (DPR 3, correct UA) — 13 images covering all authenticated app pages
+  - Fixed remaining mobile clipping before capture: added `MobileCardList` cards for Units, Agreements, Expenses; hid desktop tables below `lg` on those pages; added mobile list fallbacks for Reports nested tables; fixed Settings tabs truncation; removed `overflow-hidden` from MobileCardList cards so action menus open correctly; fixed Occupancy stat card span on mobile.
+  - Fixed `MobileCardList` primary action `onClick` wiring (Invoices WhatsApp, Payments reverse, Tenants primary removed).
+  - All quality gates pass: typecheck ✓, lint ✓, build ✓, tests 50/50 ✓.
+- **Changed files:** `src/client/components/MobileCardList.tsx`, `src/client/pages/{Units,Agreements,Expenses,Reports,Settings,OccupancyDashboard,Invoices,Payments,Tenants}Page.tsx`, `screenshots/v2/` (new folder).
+- **Tests/checks:** `npx tsc --noEmit` ✓, `npm run lint` ✓ (0 errors, 63 warnings), `npm run build` ✓, `npm test` ✓ (50/50), screenshots verified via Playwright.
+- **Result:** Complete `screenshots/v2/desktop/` and `screenshots/v2/mobile/` folders ready for user review. Every page renders correctly at 1920x1080 desktop and iPhone 15 mobile without horizontal overflow or clipped content.
+- **Blockers/risks:** Awaiting user review of v2 screenshots before committing the redesign.
+- **Next:** User reviews v2 screenshots → commit the professional SaaS redesign on `rentex` branch.
+- **Completed:**
+  - Replaced the template-style UI with a new design system: evergreen `brand` palette, cool `ink` neutral ramp (also mapped over Tailwind `gray`), Inter type, 1px hairlines, restrained shadows, 13–14px UI type and tabular numerals. Rebuilt the component layer (`.btn*`, `.label`, `.input`, `.select`, `.textarea`, `.card*`, `.table*`, `.badge*`, `.modal*`, `.stat-*`, `.nav-*`, `.toolbar`, `.toast*`, `.avatar`, `.progress`, `.kbd`, `.chip`, `.segmented`, skeletons, animations).
+  - Rebuilt the app shell: flat dark sidebar with grouped nav (Overview / Portfolio / Billing) and Settings pinned to bottom, org switcher, user footer; topbar with breadcrumb, ⌘K search trigger, theme toggle and avatar menu; wired mobile nav + command palette actions; fixed stale breadcrumb after programmatic `route()`.
+  - Rebuilt auth pages on a new split-screen `AuthLayout` (dark brand panel + clean form, password visibility toggle, org-type selector) and rebuilt the dashboard (4 KPIs + secondary metrics strip, billed-vs-collected chart, occupancy donut, follow-up/activity lists, shortcut tiles).
+  - Swept every page for consistency: invoices, payments, expenses, agreements, properties, units, tenants, reports, occupancy and settings — sentence-case titles/subtitles, `.toolbar` filter bars with result counts, right-aligned tabular money, `INV-XXXXXXXX` codes, muted secondary cells, subtle outline row actions.
+  - Mobile: hid desktop tables below `lg`, moved card actions to a footer bar, fixed cramped invoice totals grid, refined mobile action menu and bottom nav.
+  - **Bug fixes found during the sweep:** removed duplicated `/api` prefixes in `reportApi` (dashboard/reports/occupancy were 404ing); restored missing `.input`/`.label` classes; command palette now receives registered actions; fixed invalid inline `borderLeft`; fixed Vite `configureServer` placement (typecheck + deep links); fixed `GET /api/dashboard/occupancy` 500 (`b.organization_id` used without a table alias — page showed 0 units); recent activity now excludes reversed payments and labels `bKash` correctly; date inputs get `color-scheme: dark`.
+- **Changed files:** `tailwind.config.js`, `src/client/styles/index.css`, `src/client/components/{Layout,AuthLayout,CommandPalette,Toaster,Modal,EmptyState,InlineActionRow,MobileCardList,MobileBottomNav}.tsx`, `src/client/pages/{Dashboard,Login,Register,Invoices,Payments,Expenses,Agreements,Properties,Units,Tenants,Reports,OccupancyDashboard,Settings}Page.tsx`, `src/client/utils/api.ts`, `vite.config.ts`, `src/server/routes/reports.ts`, `src/server/routes/api.test.ts`, `DEVLOG.md`.
+- **Tests/checks:** `npx tsc --noEmit` ✓, `npm run lint` ✓ (0 errors, 63 pre-existing warnings), `npm run build` ✓ (client + server), `npm test` ✓ **50/50** (added occupancy endpoint + org-isolation assertions), Playwright screenshots of every page in light/dark and 390px mobile verified.
+- **Result:** UI now reads as a production SaaS workspace (restrained palette, clear hierarchy, consistent tables/forms) with no route, API-contract, auth, org-isolation or money-calculation changes.
+- **Blockers/risks:** Work is uncommitted on `rentex`; `dist/` was rebuilt locally. The new occupancy regression assertions live inside the existing integration test (test count stays 50). External feedback (`FEEDBACK.md`) still pending.
+- **Next:** User visual review, then commit the redesign; optionally split into design-system + page-sweep commits.

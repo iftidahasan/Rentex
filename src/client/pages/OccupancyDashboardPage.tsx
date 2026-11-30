@@ -145,26 +145,26 @@ export function OccupancyDashboardPage() {
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <div className="page-header flex flex-col sm:flex-row sm:items-center gap-4">
+      <div className="page-header">
         <div>
-          <h1 className="page-title">Occupancy Dashboard</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
-            Real-time unit occupancy overview across your portfolio
+          <h1 className="page-title">Occupancy</h1>
+          <p className="page-subtitle">
+            Live unit occupancy across every property, building and floor.
           </p>
         </div>
         {hasActiveFilters && (
           <button
             type="button"
             onClick={handleResetFilters}
-            className="btn-secondary text-sm self-start sm:self-auto"
+            className="btn-secondary self-start sm:self-auto"
           >
-            <ResetIcon className="w-4 h-4 mr-1.5" /> Clear Filters
+            <ResetIcon /> Clear filters
           </button>
         )}
       </div>
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
         <StatCard
           label="Total Units"
           value={summary.totalUnits}
@@ -196,12 +196,13 @@ export function OccupancyDashboardPage() {
           icon={RateIcon}
           color={summary.occupancyRate >= 80 ? 'bg-green-600' : summary.occupancyRate >= 50 ? 'bg-amber-600' : 'bg-red-600'}
           isRate
+          className="col-span-2 lg:col-span-1"
         />
       </div>
 
       {/* Filters */}
-      <div className="card p-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="card p-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="form-group mb-0">
             <label htmlFor="occProperty" className="label">Property</label>
             <select
@@ -210,7 +211,7 @@ export function OccupancyDashboardPage() {
               value={filters.propertyId}
               onChange={(e: Event) => handleFilterChange('propertyId', (e.currentTarget as HTMLSelectElement).value)}
             >
-              <option value="">All Properties</option>
+              <option value="">All properties</option>
               {properties.map(p => (
                 <option key={p.id} value={p.id}>{p.name}</option>
               ))}
@@ -225,7 +226,7 @@ export function OccupancyDashboardPage() {
               onChange={(e: Event) => handleFilterChange('buildingId', (e.currentTarget as HTMLSelectElement).value)}
               disabled={visibleBuildings.length === 0}
             >
-              <option value="">All Buildings</option>
+              <option value="">All buildings</option>
               {visibleBuildings.map(b => (
                 <option key={b.id} value={b.id}>{b.name}</option>
               ))}
@@ -240,7 +241,7 @@ export function OccupancyDashboardPage() {
               onChange={(e: Event) => handleFilterChange('floorId', (e.currentTarget as HTMLSelectElement).value)}
               disabled={visibleFloors.length === 0}
             >
-              <option value="">All Floors</option>
+              <option value="">All floors</option>
               {visibleFloors.map(f => (
                 <option key={f.id} value={f.id}>{f.building_name} - {f.name}</option>
               ))}
@@ -254,7 +255,7 @@ export function OccupancyDashboardPage() {
               value={filters.status}
               onChange={(e: Event) => handleFilterChange('status', (e.currentTarget as HTMLSelectElement).value)}
             >
-              <option value="">All Statuses</option>
+              <option value="">All statuses</option>
               <option value="vacant">Available</option>
               <option value="occupied">Occupied</option>
               <option value="maintenance">Maintenance</option>
@@ -265,11 +266,11 @@ export function OccupancyDashboardPage() {
 
       {/* Unit Cards Grid */}
       <div className="card">
-        <div className="p-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Units ({units.length})</h2>
-          <div className="flex items-center gap-4 text-xs text-gray-500 dark:text-gray-400">
-            <LegendItem color="bg-green-500" label="Available" />
-            <LegendItem color="bg-indigo-500" label="Occupied" />
+        <div className="card-header">
+          <h2 className="card-title">Units <span className="ml-1 text-ink-400">({units.length})</span></h2>
+          <div className="flex items-center gap-3 text-[11.5px] text-ink-500 dark:text-ink-400">
+            <LegendItem color="bg-emerald-500" label="Available" />
+            <LegendItem color="bg-brand-600" label="Occupied" />
             <LegendItem color="bg-amber-500" label="Maintenance" />
           </div>
         </div>
@@ -318,6 +319,7 @@ function StatCard({
   color,
   trend,
   isRate = false,
+  className = '',
 }: {
   label: string;
   value: number | string;
@@ -325,20 +327,21 @@ function StatCard({
   color: string;
   trend?: string;
   isRate?: boolean;
+  className?: string;
 }) {
   return (
-    <div className="stat-card">
+    <div className={`stat-card ${className}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="stat-label">{label}</p>
           <p className={`stat-value mt-1 truncate ${isRate ? 'text-2xl' : 'text-xl sm:text-2xl'}`}>
             {value}
           </p>
-          {trend && <p className="text-xs text-gray-500 dark:text-gray-400 mt-1.5 truncate">{trend}</p>}
+          {trend && <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">{trend}</p>}
         </div>
-        <div className={`p-2.5 rounded-xl ${color} text-white flex-shrink-0`}>
-          <Icon className="w-5 h-5" />
-        </div>
+        <span className="stat-icon">
+          <Icon className="h-4 w-4" />
+        </span>
       </div>
     </div>
   );
@@ -347,7 +350,7 @@ function StatCard({
 function LegendItem({ color, label }: { color: string; label: string }) {
   return (
     <span className="inline-flex items-center gap-1.5">
-      <span className={`w-3 h-3 rounded ${color}`} />
+      <span className={`h-2 w-2 rounded-full ${color}`} />
       <span>{label}</span>
     </span>
   );
@@ -355,8 +358,8 @@ function LegendItem({ color, label }: { color: string; label: string }) {
 
 function UnitCard({ unit, onClick }: { unit: Unit; onClick: () => void }) {
   const statusColors = {
-    vacant: { bg: 'bg-green-500', badge: 'badge-success', text: 'Available' },
-    occupied: { bg: 'bg-indigo-500', badge: 'badge-info', text: 'Occupied' },
+    vacant: { bg: 'bg-emerald-500', badge: 'badge-success', text: 'Available' },
+    occupied: { bg: 'bg-brand-600', badge: 'badge-info', text: 'Occupied' },
     maintenance: { bg: 'bg-amber-500', badge: 'badge-warning', text: 'Maintenance' },
   };
 
@@ -366,37 +369,39 @@ function UnitCard({ unit, onClick }: { unit: Unit; onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="card p-4 cursor-pointer hover:border-primary-300 dark:hover:border-primary-700 hover:shadow-md transition-all relative group"
-      style={{ borderLeft: `4px solid ${status.bg.replace('bg-', '')}` }}
+      className="group relative cursor-pointer rounded-xl border border-ink-200/90 bg-white p-4 text-left shadow-card transition-all hover:border-ink-300 hover:shadow-md dark:border-ink-800 dark:bg-ink-900 dark:hover:border-ink-700"
       aria-label={`View unit ${unit.unit_number} details`}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <span className="font-semibold text-gray-900 dark:text-white text-lg">{unit.unit_number}</span>
-            <span className={`badge ${status.badge}`}>{status.text}</span>
+            <span className="text-[15px] font-semibold text-ink-900 dark:text-white">{unit.unit_number}</span>
+            <span className={`badge ${status.badge}`}>
+              <span className={`dot ${status.bg}`} />
+              {status.text}
+            </span>
           </div>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 truncate">
+          <p className="mt-1 truncate text-[12px] text-ink-500 dark:text-ink-400" title={`${unit.property_name} · ${unit.building_name} · ${unit.floor_label}`}>
             {unit.property_name} · {unit.building_name} · {unit.floor_label}
           </p>
           {unit.occupancy_status === 'occupied' && unit.tenant_name && (
-            <p className="text-sm text-gray-700 dark:text-gray-300 mt-2 flex items-center gap-1.5">
-              <UserIcon className="w-3.5 h-3.5 text-gray-400" />
-              <span className="font-medium">{unit.tenant_name}</span>
+            <p className="mt-2 flex items-center gap-1.5 text-[12.5px] text-ink-600 dark:text-ink-300">
+              <UserIcon className="h-3.5 w-3.5 text-ink-400" />
+              <span className="truncate font-medium">{unit.tenant_name}</span>
             </p>
           )}
           {unit.occupancy_status === 'maintenance' && (
-            <p className="text-sm text-amber-700 dark:text-amber-300 mt-2 flex items-center gap-1.5">
-              <ToolIcon className="w-3.5 h-3.5" />
+            <p className="mt-2 flex items-center gap-1.5 text-[12.5px] text-amber-700 dark:text-amber-300">
+              <ToolIcon className="h-3.5 w-3.5" />
               <span>Under maintenance</span>
             </p>
           )}
-          <p className="text-sm font-medium text-gray-900 dark:text-white mt-3 tabular-nums">
-            {formatCurrency(unit.monthly_rent_paisa)}/mo
+          <p className="money mt-3 text-[13px] text-ink-900 dark:text-white">
+            {formatCurrency(unit.monthly_rent_paisa)}<span className="font-normal text-ink-400 dark:text-ink-500">/mo</span>
           </p>
         </div>
       </div>
-      <ChevronRightIcon className="w-5 h-5 text-gray-300 dark:text-gray-600 absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity" />
+      <ChevronRightIcon className="absolute right-3 top-4 h-4 w-4 text-ink-300 opacity-0 transition-opacity group-hover:opacity-100 dark:text-ink-600" />
     </button>
   );
 }
@@ -509,14 +514,14 @@ function UnitDetailModal({ unit }: { unit: Unit }) {
                 className="btn-secondary text-sm"
                 onClick={() => window.location.href = `/agreements?unit=${unit.id}`}
               >
-                <DocumentIcon className="w-4 h-4 mr-1.5" /> View Agreement
+                <DocumentIcon /> View Agreement
               </button>
               <button
                 type="button"
                 className="btn-secondary text-sm"
                 onClick={() => window.location.href = `/invoices?unit=${unit.id}`}
               >
-                <DocumentCurrencyIcon className="w-4 h-4 mr-1.5" /> View Invoices
+                <DocumentCurrencyIcon /> View Invoices
               </button>
             </div>
           </div>
@@ -537,7 +542,7 @@ function UnitDetailModal({ unit }: { unit: Unit }) {
               className="btn-secondary text-sm"
               onClick={() => window.location.href = `/units`}
             >
-              <EditIcon className="w-4 h-4 mr-1.5" /> Edit Unit Status
+              <EditIcon /> Edit Unit Status
             </button>
           </div>
         )}
@@ -558,14 +563,14 @@ function UnitDetailModal({ unit }: { unit: Unit }) {
                 className="btn-primary text-sm"
                 onClick={() => window.location.href = `/agreements?unit=${unit.id}`}
               >
-                <PlusIcon className="w-4 h-4 mr-1.5" /> Create Agreement
+                <PlusIcon /> Create Agreement
               </button>
               <button
                 type="button"
                 className="btn-secondary text-sm"
                 onClick={() => window.location.href = `/units`}
               >
-                <EditIcon className="w-4 h-4 mr-1.5" /> Edit Unit
+                <EditIcon /> Edit Unit
               </button>
             </div>
           </div>

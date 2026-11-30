@@ -3,7 +3,6 @@ import { paymentApi, tenantApi, invoiceApi } from '../utils/api';
 import {
   formatCurrency,
   formatDate,
-  formatDateTime,
   generateId,
   getCurrentDateInDhaka,
 } from '../../shared/utils';
@@ -11,6 +10,7 @@ import { showToast } from '../components/Toaster';
 import { PageSkeleton } from '../components/LoadingSpinner';
 import { Modal, FormField, FormGrid, FormSection, FormActions, Input, Select } from '../components/Modal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { MobileCardList } from '../components/MobileCardList';
 
 interface Payment {
   id: string;
@@ -177,27 +177,30 @@ export function PaymentsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="page-header flex flex-col sm:flex-row sm:items-center gap-4">
-        <h1 className="page-title">Payments</h1>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Payments</h1>
+          <p className="page-subtitle">Every collection recorded against rent invoices, with a full reversal trail.</p>
+        </div>
         <button type="button" onClick={openCreateModal} className="btn-primary">
-          <PlusIcon className="w-5 h-5 mr-2" /> Record Payment
+          <PlusIcon /> Record payment
         </button>
       </div>
 
       {/* Filters */}
-      <div className="card p-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="toolbar">
+        <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="form-group mb-0">
             <label htmlFor="filterTenantId" className="label">Tenant</label>
             <select id="filterTenantId" className="input" value={filters.tenantId} onChange={(e: Event) => setFilters({ ...filters, tenantId: (e.currentTarget as HTMLSelectElement).value })}>
-              <option value="">All Tenants</option>
+              <option value="">All tenants</option>
               {tenants.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
           </div>
           <div className="form-group mb-0">
             <label htmlFor="filterStatus" className="label">Status</label>
             <select id="filterStatus" className="input" value={filters.status} onChange={(e: Event) => setFilters({ ...filters, status: (e.currentTarget as HTMLSelectElement).value })}>
-              <option value="">All Statuses</option>
+              <option value="">All statuses</option>
               <option value="posted">Posted</option>
               <option value="reversed">Reversed</option>
             </select>
@@ -211,10 +214,13 @@ export function PaymentsPage() {
             <input id="filterEndDate" type="date" className="input" value={filters.endDate} onChange={(e: Event) => setFilters({ ...filters, endDate: (e.currentTarget as HTMLInputElement).value })} />
           </div>
         </div>
+        <div className="flex items-center justify-end pb-1.5 pl-1 text-[12px] text-ink-500 dark:text-ink-400">
+          {payments.length} payment{payments.length === 1 ? '' : 's'}
+        </div>
       </div>
 
       {/* Payments Table */}
-      <div className="card">
+      <div className="card hidden lg:block">
         <div className="table-container">
           <table className="table">
             <thead>
@@ -222,41 +228,41 @@ export function PaymentsPage() {
                 <th>Date</th>
                 <th>Tenant</th>
                 <th>Invoice</th>
-                <th>Amount</th>
+                <th className="text-right">Amount</th>
                 <th>Method</th>
                 <th>Reference</th>
                 <th>Status</th>
-                <th>Recorded By</th>
-                <th className="w-24">Actions</th>
+                <th>Recorded by</th>
+                <th className="text-right">Actions</th>
               </tr>
             </thead>
             <tbody>
               {payments.map((payment) => (
                 <tr key={payment.id}>
-                  <td>{formatDateTime(payment.paid_at)}</td>
-                  <td className="font-medium">{payment.tenant_name}</td>
+                  <td className="whitespace-nowrap text-[12.5px] text-ink-500 dark:text-ink-400">{formatDate(payment.paid_at)}</td>
+                  <td className="cell-primary">{payment.tenant_name}</td>
                   <td>
                     {payment.billing_period_start ? (
                       <>
-                        <div className="font-mono text-sm">{payment.invoice_id?.slice(0, 8)}...</div>
-                        <div className="text-xs text-gray-500 dark:text-gray-400">
-                          {formatDate(payment.billing_period_start)} - {formatDate(payment.billing_period_end!)}
+                        <div className="cell-mono">INV-{payment.invoice_id?.slice(0, 8).toUpperCase()}</div>
+                        <div className="cell-muted">
+                          {formatDate(payment.billing_period_start)} → {formatDate(payment.billing_period_end!)}
                         </div>
                       </>
                     ) : (
-                      <span className="text-gray-500 dark:text-gray-400">-</span>
+                      <span className="text-ink-400 dark:text-ink-500">—</span>
                     )}
                   </td>
-                  <td className="money">{formatCurrency(payment.amount_paisa)}</td>
-                  <td><span className="badge badge-gray">{payment.payment_method}</span></td>
-                  <td>{payment.transaction_reference || '-'}</td>
+                  <td className="money whitespace-nowrap text-right">{formatCurrency(payment.amount_paisa)}</td>
+                  <td><span className="badge badge-gray">{paymentMethodLabel(payment.payment_method)}</span></td>
+                  <td className="cell-mono">{payment.transaction_reference || '—'}</td>
                   <td><span className={`badge ${payment.status === 'posted' ? 'badge-success' : 'badge-danger'}`}>{payment.status}</span></td>
-                  <td>{payment.recorded_by_name}</td>
+                  <td className="text-[12.5px] text-ink-500 dark:text-ink-400">{payment.recorded_by_name}</td>
                   <td>
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center justify-end gap-1">
                       {payment.status === 'posted' && payment.invoice_id && (
-                        <button type="button" onClick={() => setShowReverseConfirm(payment.id)} className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-800 text-red-500" aria-label="Reverse" title="Reverse">
-                          <RotateCcwIcon className="w-4 h-4" />
+                        <button type="button" onClick={() => setShowReverseConfirm(payment.id)} className="btn-icon h-8 w-8 text-red-600 hover:border-red-200 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:border-red-500/30 dark:hover:bg-red-500/10" aria-label="Reverse payment" title="Reverse payment">
+                          <RotateCcwIcon />
                         </button>
                       )}
                     </div>
@@ -265,8 +271,16 @@ export function PaymentsPage() {
               ))}
               {payments.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="text-center py-12 text-gray-500 dark:text-gray-400">
-                    No payments found. Click "Record Payment" to create one.
+                  <td colSpan={9} className="py-12">
+                    <div className="empty-state">
+                      <div className="empty-state-icon">
+                        <WalletIcon />
+                      </div>
+                      <p className="empty-state-title">No payments yet</p>
+                      <p className="empty-state-description">
+                        Record a payment against an unpaid invoice to start tracking collections.
+                      </p>
+                    </div>
                   </td>
                 </tr>
               )}
@@ -274,6 +288,56 @@ export function PaymentsPage() {
           </table>
         </div>
       </div>
+
+      {/* Mobile Card List */}
+      <MobileCardList
+        items={payments}
+        renderCard={(payment) => (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="cell-mono">INV-{payment.invoice_id?.slice(0, 8).toUpperCase() || '—'}</span>
+              <span className={`badge ${payment.status === 'posted' ? 'badge-success' : 'badge-danger'}`}>{payment.status}</span>
+            </div>
+            <p className="font-medium">{payment.tenant_name}</p>
+            <p className="text-[12.5px] text-ink-500 dark:text-ink-400">{formatDate(payment.paid_at)}</p>
+            {payment.billing_period_start && (
+              <p className="text-[12.5px] text-ink-500 dark:text-ink-400">
+                {formatDate(payment.billing_period_start)} → {formatDate(payment.billing_period_end!)}
+              </p>
+            )}
+            <div className="flex items-center gap-4 text-sm">
+              <span className="money font-semibold">{formatCurrency(payment.amount_paisa)}</span>
+              <span className="badge badge-gray">{paymentMethodLabel(payment.payment_method)}</span>
+            </div>
+            {payment.transaction_reference && <p className="cell-mono">Ref: {payment.transaction_reference}</p>}
+            <p className="text-[12px] text-ink-500 dark:text-ink-400">Recorded by {payment.recorded_by_name}</p>
+          </div>
+        )}
+        primaryAction={(payment) => {
+          if (payment.status === 'posted' && payment.invoice_id) {
+            return { content: (
+              <svg className="w-5 h-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+            ), ariaLabel: 'Reverse payment', onClick: () => setShowReverseConfirm(payment.id) };
+          }
+          return null;
+        }}
+        secondaryActions={(payment) => payment.status === 'posted' && payment.invoice_id ? [{
+          label: 'Reverse Payment',
+          icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>`,
+          onClick: () => setShowReverseConfirm(payment.id),
+          danger: true,
+        }] : []}
+        emptyState={
+          <div className="empty-state">
+            <div className="empty-state-icon">
+              <WalletIcon />
+            </div>
+            <p className="empty-state-title">No payments yet</p>
+            <p className="empty-state-description">Record a payment against an unpaid invoice to start tracking collections.</p>
+          </div>
+        }
+        loading={loading}
+      />
 
       {/* Payment Modal */}
       <Modal isOpen={showModal} onClose={() => setShowModal(false)} title="Record Payment" size="lg">
@@ -378,10 +442,26 @@ export function PaymentsPage() {
   );
 }
 
+function paymentMethodLabel(method: string) {
+  switch (method) {
+    case 'cash': return 'Cash';
+    case 'bank': return 'Bank transfer';
+    case 'bkash': return 'bKash';
+    case 'nagad': return 'Nagad';
+    case 'card': return 'Card';
+    case 'cheque': return 'Cheque';
+    default: return method.charAt(0).toUpperCase() + method.slice(1);
+  }
+}
+
 function PlusIcon({ className }: { className?: string }) {
   return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>;
 }
 
 function RotateCcwIcon({ className }: { className?: string }) {
   return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>;
+}
+
+function WalletIcon({ className }: { className?: string }) {
+  return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.6} d="M21 12a2.25 2.25 0 00-2.25-2.25H15a3 3 0 11-6 0H5.25A2.25 2.25 0 003 12m18 0v6a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 18v-6m18 0V9M3 12V9m18 0a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 9m18 0V6a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 6v3" /></svg>;
 }

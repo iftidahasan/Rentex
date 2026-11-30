@@ -34,9 +34,9 @@ const sizeClasses = {
 };
 
 const iconSizes = {
-  sm: 'w-12 h-12',
-  md: 'w-16 h-16',
-  lg: 'w-24 h-24',
+  sm: 'w-10 h-10',
+  md: 'w-12 h-12',
+  lg: 'w-14 h-14',
 };
 
 export function EmptyState({
@@ -54,11 +54,11 @@ export function EmptyState({
   return (
     <div className={`${sizeClasses[size]} ${alignment}`}>
       {illustration ? (
-        <div className="mb-6 flex justify-center" aria-hidden="true">
+        <div className="mb-4 flex justify-center" aria-hidden="true">
           {illustration}
         </div>
       ) : icon ? (
-        <div className={`empty-state-icon mb-6 ${iconSizes[size]} text-gray-300 dark:text-gray-600 flex justify-center`} aria-hidden="true">
+        <div className={`empty-state-icon mb-4 ${iconSizes[size]}`} aria-hidden="true">
           {typeof icon === 'string' ? <div dangerouslySetInnerHTML={{ __html: icon }} /> : icon}
         </div>
       ) : null}

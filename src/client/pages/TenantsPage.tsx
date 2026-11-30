@@ -6,6 +6,7 @@ import { Modal, FormField, FormGrid, FormSection, FormActions, Input, Select, Te
 import { InlineActionRow } from '../components/InlineActionRow';
 import { EmptyState, EmptyIllustrations } from '../components/EmptyState';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { MobileCardList } from '../components/MobileCardList';
 
 interface Tenant {
   id: string;
@@ -113,34 +114,40 @@ export function TenantsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="page-header flex flex-col sm:flex-row sm:items-center gap-4">
-        <h1 className="page-title">Tenants</h1>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Tenants</h1>
+          <p className="page-subtitle">Contact details and account status for everyone renting from you.</p>
+        </div>
         <button onClick={openCreateModal} className="btn-primary">
-          <PlusIcon className="w-5 h-5 mr-2" /> Add Tenant
+          <PlusIcon /> Add tenant
         </button>
       </div>
 
       {/* Filters */}
-      <div className="card p-4">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="toolbar">
+        <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="form-group">
             <label htmlFor="status" className="label">Status</label>
             <select id="status" className="input" value={filters.status} onChange={(e: Event) => setFilters({ ...filters, status: (e.currentTarget as HTMLSelectElement).value })}>
-              <option value="">All Statuses</option>
+              <option value="">All statuses</option>
               <option value="active">Active</option>
               <option value="inactive">Inactive</option>
-              <option value="moved_out">Moved Out</option>
+              <option value="moved_out">Moved out</option>
             </select>
           </div>
           <div className="form-group">
             <label htmlFor="search" className="label">Search</label>
-            <input id="search" type="text" className="input" placeholder="Search by name, phone, email..." value={filters.search} onChange={(e: Event) => setFilters({ ...filters, search: (e.currentTarget as HTMLInputElement).value })} />
+            <input id="search" type="text" className="input" placeholder="Name, phone or email" value={filters.search} onChange={(e: Event) => setFilters({ ...filters, search: (e.currentTarget as HTMLInputElement).value })} />
           </div>
+        </div>
+        <div className="flex items-center justify-end pb-1.5 pl-1 text-[12px] text-ink-500 dark:text-ink-400">
+          {tenants.length} tenant{tenants.length === 1 ? '' : 's'}
         </div>
       </div>
 
       {/* Tenants Table */}
-      <div className="card">
+      <div className="card hidden lg:block">
         <div className="table-container">
           <table className="table">
             <thead>
@@ -148,9 +155,9 @@ export function TenantsPage() {
                 <th>Name</th>
                 <th>Phone</th>
                 <th>Email</th>
-                <th>ID Reference</th>
+                <th>ID reference</th>
                 <th>Status</th>
-                <th className="w-48">Actions</th>
+                <th className="text-right">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -163,12 +170,12 @@ export function TenantsPage() {
                       label: 'Deactivate',
                       icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>`,
                       onClick: () => setShowStatusConfirm(tenant),
-                      className: 'bg-amber-600 text-white hover:bg-amber-700',
+                      className: 'border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300 dark:hover:bg-amber-500/20',
                     } : {
                       label: 'Activate',
                       icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>`,
                       onClick: () => setShowStatusConfirm(tenant),
-                      className: 'bg-green-600 text-white hover:bg-green-700',
+                      className: 'border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:bg-emerald-500/20',
                     }
                   }
                   secondaryActions={[
@@ -189,10 +196,10 @@ export function TenantsPage() {
                     },
                   ]}
                 >
-                  <td className="font-medium">{tenant.name}</td>
-                  <td>{tenant.phone}</td>
-                  <td>{tenant.email || '-'}</td>
-                  <td>{tenant.id_reference || '-'}</td>
+                  <td className="cell-primary">{tenant.name}</td>
+                  <td className="money whitespace-nowrap text-[12.5px]">{tenant.phone}</td>
+                  <td className="text-[12.5px] text-ink-500 dark:text-ink-400">{tenant.email || '—'}</td>
+                  <td className="cell-mono">{tenant.id_reference || '—'}</td>
                   <td><span className={`badge ${getStatusBadge(tenant.status)}`}>{tenant.status}</span></td>
                 </InlineActionRow>
               ))}
@@ -213,6 +220,49 @@ export function TenantsPage() {
           </table>
         </div>
       </div>
+
+      {/* Mobile Card List */}
+      <MobileCardList
+        items={tenants}
+        renderCard={(tenant) => (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <p className="font-medium">{tenant.name}</p>
+              <span className={`badge ${getStatusBadge(tenant.status)}`}>{tenant.status}</span>
+            </div>
+            <p className="text-[12.5px] text-ink-500 dark:text-ink-400">{tenant.phone}</p>
+            {tenant.email && <p className="text-[12.5px] text-ink-500 dark:text-ink-400">{tenant.email}</p>}
+            {tenant.id_reference && <p className="cell-mono">ID: {tenant.id_reference}</p>}
+          </div>
+        )}
+        secondaryActions={(tenant) => [
+          {
+            label: 'Edit',
+            icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>`,
+            onClick: () => openEditModal(tenant),
+          },
+          {
+            label: 'View Invoices',
+            icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>`,
+            onClick: () => window.location.href = `/invoices?tenant=${tenant.id}`,
+          },
+          {
+            label: 'Create Agreement',
+            icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>`,
+            onClick: () => window.location.href = `/agreements?tenant=${tenant.id}`,
+          },
+        ]}
+        emptyState={
+          <EmptyState
+            illustration={EmptyIllustrations.Tenants}
+            title="No tenants found"
+            description="Add your first tenant to start managing rental agreements."
+            primaryAction={{ label: 'Add Tenant', onClick: () => setShowModal(true) }}
+            secondaryAction={{ label: 'View Agreements', onClick: () => window.location.href = '/agreements' }}
+          />
+        }
+        loading={loading}
+      />
 
       {/* Tenant Modal */}
       <Modal isOpen={showModal} onClose={() => setShowModal(false)} title={editingTenant ? 'Edit Tenant' : 'Add Tenant'}>

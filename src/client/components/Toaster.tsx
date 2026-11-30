@@ -53,7 +53,7 @@ export function useToast() {
 
 export function Toaster({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id: string) => void }) {
   return (
-    <div className="fixed bottom-4 right-4 z-50 space-y-2" aria-live="polite" aria-label="Notifications">
+    <div className="toast-container" aria-live="polite" aria-label="Notifications">
       {toasts.map((toast) => (
         <ToastItem key={toast.id} toast={toast} onDismiss={onDismiss} />
       ))}
@@ -63,10 +63,10 @@ export function Toaster({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id
 
 function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: string) => void }) {
   const typeStyles = {
-    success: 'bg-green-50 dark:bg-green-900/30 border-green-200 dark:border-green-800 text-green-800 dark:text-green-300',
-    error: 'bg-red-50 dark:bg-red-900/30 border-red-200 dark:border-red-800 text-red-800 dark:text-red-300',
-    warning: 'bg-yellow-50 dark:bg-yellow-900/30 border-yellow-200 dark:border-yellow-800 text-yellow-800 dark:text-yellow-300',
-    info: 'bg-blue-50 dark:bg-blue-900/30 border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-300',
+    success: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400',
+    error: 'bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-400',
+    warning: 'bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400',
+    info: 'bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300',
   };
 
   const typeIcons = {
@@ -79,21 +79,22 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: string)
   const Icon = typeIcons[toast.type];
 
   return (
-    <div
-      className={`flex items-start gap-3 p-4 rounded-lg border shadow-lg min-w-[300px] max-w-md animate-slide-in ${typeStyles[toast.type]}`}
-      role="alert"
-    >
-      <Icon className="w-5 h-5 flex-shrink-0 mt-0.5" aria-hidden="true" />
-      <div className="flex-1">
-        <p className="font-medium">{toast.title}</p>
-        {toast.message && <p className="text-sm opacity-90 mt-0.5">{toast.message}</p>}
+    <div className="toast" role="alert">
+      <span className={`toast-icon ${typeStyles[toast.type]}`}>
+        <Icon className="h-4 w-4" aria-hidden="true" />
+      </span>
+      <div className="min-w-0 flex-1 pt-0.5">
+        <p className="text-[13px] font-medium leading-5 text-ink-900 dark:text-white">{toast.title}</p>
+        {toast.message && (
+          <p className="mt-0.5 text-[12px] leading-5 text-ink-500 dark:text-ink-400">{toast.message}</p>
+        )}
       </div>
       <button
         onClick={() => onDismiss(toast.id)}
-        className="flex-shrink-0 p-1 rounded hover:bg-black/10 dark:hover:bg-white/10 transition-colors"
+        className="-mr-1 -mt-1 flex-shrink-0 rounded-md p-1 text-ink-400 transition-colors hover:bg-ink-100 hover:text-ink-700 dark:hover:bg-ink-800 dark:hover:text-ink-200"
         aria-label="Dismiss"
       >
-        <XMarkIcon className="w-4 h-4" />
+        <XMarkIcon className="h-4 w-4" />
       </button>
     </div>
   );

@@ -101,7 +101,7 @@ export async function reportRoutes(app: FastifyInstance) {
       SELECT p.id, 'payment' as kind, t.name as title, p.payment_method as subtitle, p.amount_paisa, p.paid_at as event_date, p.status
       FROM payments p
       JOIN tenants t ON p.tenant_id = t.id
-      WHERE p.organization_id = ?
+      WHERE p.organization_id = ? AND p.status = 'posted'
       ORDER BY p.paid_at DESC, p.created_at DESC
       LIMIT 5
     `).all(user.organization_id) as Array<Record<string, unknown>>;
@@ -770,9 +770,9 @@ export async function reportRoutes(app: FastifyInstance) {
       buildingParams.push(query.propertyId);
     }
     const buildings = db.prepare(`
-      SELECT id, name, property_id FROM buildings
+      SELECT b.id, b.name, b.property_id FROM buildings b
       ${buildingWhere}
-      ORDER BY name
+      ORDER BY b.name
     `).all(...buildingParams) as Array<{ id: string; name: string; property_id: string }>;
 
     let floorWhere = 'WHERE f.organization_id = ?';

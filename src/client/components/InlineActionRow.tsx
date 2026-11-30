@@ -28,6 +28,8 @@ interface InlineActionRowProps {
   expandContent?: (onClose: () => void) => ComponentChildren;
   /** Row hover highlight */
   highlight?: boolean;
+  /** Called when mouse enters the row (for pre-fetching) */
+  onMouseEnter?: () => void;
 }
 
 export function InlineActionRow({
@@ -40,23 +42,70 @@ export function InlineActionRow({
 }: InlineActionRowProps) {
   const [expanded, setExpanded] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [focusedIndex, setFocusedIndex] = useState(-1);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const rowRef = useRef<HTMLTableRowElement>(null);
+  const menuItemRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (dropdownOpen && dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
         setDropdownOpen(false);
+        setFocusedIndex(-1);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [dropdownOpen]);
 
+  useEffect(() => {
+    if (dropdownOpen && focusedIndex >= 0 && menuItemRefs.current[focusedIndex]) {
+      menuItemRefs.current[focusedIndex]?.focus();
+    }
+  }, [dropdownOpen, focusedIndex]);
+
+  const handleDropdownKeyDown = (e: KeyboardEvent) => {
+    const items = secondaryActions || [];
+    if (!dropdownOpen) return;
+
+    switch (e.key) {
+      case 'ArrowDown':
+        e.preventDefault();
+        setFocusedIndex(prev => (prev + 1) % items.length);
+        break;
+      case 'ArrowUp':
+        e.preventDefault();
+        setFocusedIndex(prev => (prev - 1 + items.length) % items.length);
+        break;
+      case 'Enter':
+      case ' ':
+        e.preventDefault();
+        if (focusedIndex >= 0 && items[focusedIndex]) {
+          handleSecondaryClick(items[focusedIndex]);
+        }
+        break;
+      case 'Escape':
+      case 'Tab':
+        e.preventDefault();
+        setDropdownOpen(false);
+        setFocusedIndex(-1);
+        break;
+      case 'Home':
+        e.preventDefault();
+        setFocusedIndex(0);
+        break;
+      case 'End':
+        e.preventDefault();
+        setFocusedIndex(items.length - 1);
+        break;
+    }
+  };
+
   const toggleExpand = () => {
     if (expandContent) {
       setExpanded((prev) => !prev);
       setDropdownOpen(false);
+      setFocusedIndex(-1);
     }
   };
 
@@ -69,6 +118,14 @@ export function InlineActionRow({
   const handleSecondaryClick = (action: NonNullable<typeof secondaryActions>[number]) => {
     action.onClick(rowId);
     setDropdownOpen(false);
+    setFocusedIndex(-1);
+  };
+
+  const handleDropdownToggle = () => {
+    setDropdownOpen(prev => !prev);
+    if (!dropdownOpen) {
+      setFocusedIndex(-1);
+    }
   };
 
   return (
@@ -77,26 +134,31 @@ export function InlineActionRow({
         ref={rowRef}
         className={`
           transition-colors duration-150
-          ${highlight ? 'hover:bg-gray-50 dark:hover:bg-gray-700/50' : ''}
-          ${expanded ? 'bg-primary-50/50 dark:bg-primary-900/10' : ''}
+          ${highlight ? 'hover:bg-ink-50/80 dark:hover:bg-ink-800/40' : ''}
+          ${expanded ? 'bg-brand-50/50 dark:bg-brand-500/10' : ''}
         `}
       >
         {children}
-        <td className="px-4 py-3 border-b border-gray-100 dark:border-gray-800 whitespace-nowrap">
-          <div className="flex items-center gap-1">
+        <td className="whitespace-nowrap px-4 py-3">
+          <div className="flex items-center justify-end gap-1">
             {primaryAction && (
               <button
                 type="button"
                 onClick={handlePrimaryClick}
                 disabled={primaryAction.disabled}
                 className={`
-                  p-1.5 rounded-lg text-sm font-medium transition-colors
-                  ${primaryAction.className || 'bg-primary-600 text-white hover:bg-primary-700'}
-                  ${primaryAction.disabled ? 'opacity-50 cursor-not-allowed' : ''}
+                  inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[12px] font-medium transition-colors
+                  ${primaryAction.className || 'bg-brand-700 text-white hover:bg-brand-800'}
+                  ${primaryAction.disabled ? 'cursor-not-allowed opacity-50' : ''}
                 `}
                 aria-label={primaryAction.label}
               >
-                {primaryAction.icon && <span className="w-4 h-4 mr-1" dangerouslySetInnerHTML={{ __html: primaryAction.icon }} />}
+                {primaryAction.icon && (
+                  <span
+                    className="flex h-3.5 w-3.5 flex-shrink-0 items-center [&>svg]:h-3.5 [&>svg]:w-3.5"
+                    dangerouslySetInnerHTML={{ __html: primaryAction.icon }}
+                  />
+                )}
                 {primaryAction.label}
               </button>
             )}
@@ -104,32 +166,41 @@ export function InlineActionRow({
               <div className="relative">
                 <button
                   type="button"
-                  onClick={() => setDropdownOpen((prev) => !prev)}
-                  className="p-1.5 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                  onClick={handleDropdownToggle}
+                  onKeyDown={handleDropdownKeyDown}
+                  className="rounded-md p-1.5 text-ink-400 transition-colors hover:bg-ink-100 hover:text-ink-700 dark:hover:bg-ink-800 dark:hover:text-ink-200"
                   aria-label="More actions"
                   aria-expanded={dropdownOpen}
+                  aria-haspopup="menu"
                 >
                   <MoreIcon className="w-4 h-4" />
                 </button>
                 {dropdownOpen && (
                   <div
                     ref={dropdownRef}
-                    className="absolute right-0 top-full mt-1 z-20 min-w-[160px] bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 py-1"
+                    className="absolute right-0 top-full z-20 mt-1 min-w-[180px] overflow-hidden rounded-lg border border-ink-200 bg-white py-1 shadow-pop animate-scale-in dark:border-ink-700 dark:bg-ink-900"
                     role="menu"
+                    onKeyDown={handleDropdownKeyDown}
                   >
                     {secondaryActions.map((action, i) => (
                       <button
                         key={i}
+                        ref={(el) => { menuItemRefs.current[i] = el; }}
                         type="button"
                         onClick={() => handleSecondaryClick(action)}
+                        onMouseEnter={() => setFocusedIndex(i)}
                         className={`
-                          w-full px-3 py-2 text-left text-sm transition-colors
-                          ${action.danger ? 'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20' : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'}
+                          flex w-full items-center gap-2 px-3 py-2 text-left text-[12.5px] transition-colors
+                          ${action.danger ? 'text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10' : 'text-ink-700 hover:bg-ink-50 dark:text-ink-200 dark:hover:bg-ink-800'}
+                          ${focusedIndex === i ? 'bg-ink-50 dark:bg-ink-800' : ''}
                           ${action.className || ''}
                         `}
                         role="menuitem"
+                        tabIndex={focusedIndex === i ? 0 : -1}
                       >
-                        {action.icon && <span className="w-4 h-4 mr-2 inline-block" dangerouslySetInnerHTML={{ __html: action.icon }} />}
+                        {action.icon && (
+                          <span className="inline-block h-4 w-4 text-ink-400 [&>svg]:h-4 [&>svg]:w-4" dangerouslySetInnerHTML={{ __html: action.icon }} />
+                        )}
                         {action.label}
                       </button>
                     ))}
@@ -142,8 +213,8 @@ export function InlineActionRow({
       </tr>
 
       {expanded && expandContent && (
-        <tr className="bg-primary-50/50 dark:bg-primary-900/10">
-          <td colSpan={99} className="px-4 py-4 border-b border-gray-100 dark:border-gray-800">
+        <tr className="bg-brand-50/50 dark:bg-brand-500/10">
+          <td colSpan={99} className="border-b border-ink-100 px-4 py-4 dark:border-ink-800">
             <div className="animate-slide-down">
               {expandContent(() => setExpanded(false))}
             </div>
@@ -306,6 +377,17 @@ interface ExpandableReminderFormProps {
   sending?: boolean;
 }
 
+const REMINDER_VARIABLES = [
+  { key: 'tenant', label: 'Tenant' },
+  { key: 'unit', label: 'Unit' },
+  { key: 'building', label: 'Building' },
+  { key: 'property', label: 'Property' },
+  { key: 'month', label: 'Month' },
+  { key: 'amount', label: 'Amount' },
+  { key: 'due', label: 'Due Date' },
+  { key: 'org', label: 'Organization' },
+] as const;
+
 export function ExpandableReminderForm({ invoice, reminderContext, onSend, onCancel, sending }: ExpandableReminderFormProps) {
   const [language, setLanguage] = useState<'en' | 'bn'>('en');
   const [messageText, setMessageText] = useState(reminderContext.templates.en);
@@ -314,6 +396,15 @@ export function ExpandableReminderForm({ invoice, reminderContext, onSend, onCan
   const handleLanguageChange = (lang: 'en' | 'bn') => {
     setLanguage(lang);
     setMessageText(reminderContext.templates[lang]);
+  };
+
+  const insertVariable = (key: string) => {
+    setMessageText(prev => prev + `{{${key}}}`);
+  };
+
+  const handleCopy = () => {
+    navigator.clipboard.writeText(messageText);
+    // Could add a toast here but keeping it simple
   };
 
   const handleSend = async (e: Event) => {
@@ -335,6 +426,10 @@ export function ExpandableReminderForm({ invoice, reminderContext, onSend, onCan
       setError(err.message || 'Failed to send reminder');
     }
   };
+
+  const charCount = messageText.length;
+  const charLimit = 1600;
+  const isNearLimit = charCount > charLimit * 0.9;
 
   return (
     <form onSubmit={handleSend} className="p-4 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 space-y-4">
@@ -374,41 +469,75 @@ export function ExpandableReminderForm({ invoice, reminderContext, onSend, onCan
 
       <div>
         <label className="form-label">Language Template</label>
-        <div className="flex gap-4">
-          <label className="flex items-center gap-2 cursor-pointer">
-            <input
-              type="radio"
-              name="reminder-language"
-              value="en"
-              checked={language === 'en'}
-              onChange={() => handleLanguageChange('en')}
-              className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-            />
+        <div className="flex gap-2" role="group" aria-label="Select language">
+          <button
+            type="button"
+            role="radio"
+            aria-checked={language === 'en'}
+            onClick={() => handleLanguageChange('en')}
+            className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+              language === 'en'
+                ? 'bg-primary-600 text-white'
+                : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600'
+            }`}
+          >
             English
-          </label>
-          <label className="flex items-center gap-2 cursor-pointer">
-            <input
-              type="radio"
-              name="reminder-language"
-              value="bn"
-              checked={language === 'bn'}
-              onChange={() => handleLanguageChange('bn')}
-              className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-            />
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={language === 'bn'}
+            onClick={() => handleLanguageChange('bn')}
+            className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+              language === 'bn'
+                ? 'bg-primary-600 text-white'
+                : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600'
+            }`}
+          >
             বাংলা
-          </label>
+          </button>
         </div>
       </div>
 
       <div>
         <label className="form-label">Message Preview (editable)</label>
+
+        <div className="flex flex-wrap gap-1.5 mb-2" role="group" aria-label="Insert template variables">
+          {REMINDER_VARIABLES.map(v => (
+            <button
+              key={v.key}
+              type="button"
+              onClick={() => insertVariable(v.key)}
+              className="px-2 py-1 text-xs bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 rounded border border-primary-200 dark:border-primary-800 hover:bg-primary-100 dark:hover:bg-primary-900/50 transition"
+              title={`Insert {{${v.key}}}}`}
+            >
+              {`{{${v.key}}}`}
+            </button>
+          ))}
+        </div>
+
         <textarea
           className="form-textarea font-mono text-sm"
           rows={6}
           value={messageText}
           onChange={(e) => setMessageText(e.currentTarget.value)}
           placeholder="Edit reminder message..."
+          aria-describedby="reminder-char-count"
         />
+        <div id="reminder-char-count" className="flex justify-between text-xs mt-1" aria-live="polite">
+          <span className={isNearLimit ? 'text-amber-600 dark:text-amber-400' : 'text-gray-500 dark:text-gray-400'}>
+            {charCount}/{charLimit} characters
+          </span>
+          <button
+            type="button"
+            onClick={handleCopy}
+            className="text-primary-600 hover:underline dark:text-primary-400"
+            disabled={charCount === 0}
+            aria-label="Copy message to clipboard"
+          >
+            Copy
+          </button>
+        </div>
       </div>
 
       {reminderContext.history && reminderContext.history.length > 0 && (

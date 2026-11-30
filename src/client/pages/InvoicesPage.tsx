@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'preact/hooks';
+import { useState, useEffect, useRef, useCallback } from 'preact/hooks';
 import { invoiceApi, agreementApi, reminderApi } from '../utils/api';
 import {
   formatCurrency,
@@ -15,6 +15,7 @@ import { Modal, FormField, FormGrid, FormSection, FormActions, Input, Select, Te
 import { InlineActionRow, ExpandablePaymentForm, ExpandableReminderForm } from '../components/InlineActionRow';
 import { EmptyState, EmptyIllustrations } from '../components/EmptyState';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { MobileCardList } from '../components/MobileCardList';
 
 interface Invoice {
   id: string;
@@ -72,6 +73,27 @@ export function InvoicesPage() {
   const [reminderForm, setReminderForm] = useState({ language: 'en' as 'en' | 'bn', messageText: '' });
   const [sendingReminder, setSendingReminder] = useState(false);
   const [blockedWhatsappUrl, setBlockedWhatsappUrl] = useState<string | null>(null);
+  const [prefetchCache, setPrefetchCache] = useState<Record<string, any>>({});
+  const prefetchTimeoutRef = useRef<Record<string, NodeJS.Timeout>>({});
+
+  const prefetchReminderContext = useCallback(async (invoiceId: string) => {
+    if (prefetchCache[invoiceId] || prefetchTimeoutRef.current[invoiceId]) return;
+
+    prefetchTimeoutRef.current[invoiceId] = setTimeout(async () => {
+      try {
+        const res = await reminderApi.getContext(invoiceId);
+        if (res.success) {
+          setPrefetchCache(prev => ({ ...prev, [invoiceId]: res.data }));
+        }
+      } catch (error) {
+        // Silently fail prefetch
+      }
+    }, 150); // Debounce 150ms
+  }, [prefetchCache]);
+
+  const handleReminderMouseEnter = (invoiceId: string) => {
+    prefetchReminderContext(invoiceId);
+  };
 
   const loadData = async () => {
     try {
@@ -176,6 +198,18 @@ export function InvoicesPage() {
   const openReminderModal = async (invoice: Invoice) => {
     setReminderInvoice(invoice);
     setBlockedWhatsappUrl(null);
+
+    // Use prefetched data if available
+    if (prefetchCache[invoice.id]) {
+      setReminderContext(prefetchCache[invoice.id]);
+      setReminderForm({
+        language: 'en',
+        messageText: prefetchCache[invoice.id].templates.en,
+      });
+      setShowReminderModal(true);
+      return;
+    }
+
     setReminderLoading(true);
     try {
       const res = await reminderApi.getContext(invoice.id);
@@ -260,18 +294,21 @@ export function InvoicesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="page-header flex flex-col sm:flex-row sm:items-center gap-4">
-        <h1 className="page-title">Rent Invoices</h1>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Rent invoices</h1>
+          <p className="page-subtitle">Billing, collection status and WhatsApp reminders for every agreement.</p>
+        </div>
         <div className="flex gap-2">
           <button type="button" onClick={openGenerateModal} className="btn-primary">
-            <DocumentPlusIcon className="w-5 h-5 mr-2" /> Generate Rent
+            <DocumentPlusIcon /> Generate rent
           </button>
         </div>
       </div>
 
       {/* Filters */}
-      <div className="card p-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="toolbar">
+        <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="form-group mb-0">
             <label htmlFor="status" className="label">Status</label>
             <select id="status" className="input" value={filters.status} onChange={(e: Event) => setFilters({ ...filters, status: (e.currentTarget as HTMLSelectElement).value })}>
@@ -293,23 +330,26 @@ export function InvoicesPage() {
             <input id="endDate" type="date" className="input" value={filters.endDate} onChange={(e: Event) => setFilters({ ...filters, endDate: (e.currentTarget as HTMLInputElement).value })} />
           </div>
         </div>
+        <div className="flex items-center justify-end pb-1.5 pl-1 text-[12px] text-ink-500 dark:text-ink-400">
+          {invoices.length} invoice{invoices.length === 1 ? '' : 's'}
+        </div>
       </div>
 
       {/* Invoices Table */}
-      <div className="card">
+      <div className="card hidden lg:block">
         <div className="table-container">
           <table className="table">
             <thead>
               <tr>
                 <th>Invoice</th>
-                <th>Tenant / Unit</th>
+                <th>Tenant / unit</th>
                 <th>Period</th>
-                <th>Due Date</th>
-                <th>Rent</th>
-                <th>Paid</th>
-                <th>Outstanding</th>
+                <th>Due</th>
+                <th className="text-right">Rent</th>
+                <th className="text-right">Paid</th>
+                <th className="text-right">Outstanding</th>
                 <th>Status</th>
-                <th className="w-48">Actions</th>
+                <th className="text-right">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -322,7 +362,7 @@ export function InvoicesPage() {
                       label: 'Remind',
                       icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg>`,
                       onClick: () => openReminderModal(invoice),
-                      className: 'bg-green-600 text-white hover:bg-green-700',
+                      className: 'border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:bg-emerald-500/20',
                     } : undefined
                   }
                   secondaryActions={[
@@ -336,7 +376,6 @@ export function InvoicesPage() {
                       icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>`,
                       onClick: () => {
                         setShowDetailModal(false);
-                        // Navigate to payments with invoice pre-selected
                         window.location.href = `/payments?invoice=${invoice.id}`;
                       },
                     }]),
@@ -376,17 +415,20 @@ export function InvoicesPage() {
                       onCancel={onClose}
                     />
                   ) : undefined}
+                  onMouseEnter={() => handleReminderMouseEnter(invoice.id)}
                 >
-                  <td className="font-mono text-sm">{invoice.id.slice(0, 8)}...</td>
+                  <td className="cell-mono">INV-{invoice.id.slice(0, 8).toUpperCase()}</td>
                   <td>
-                    <div className="font-medium">{invoice.tenant_name}</div>
-                    <div className="text-sm text-gray-500 dark:text-gray-400">{invoice.unit_number} · {invoice.property_name}</div>
+                    <div className="cell-primary">{invoice.tenant_name}</div>
+                    <div className="cell-muted">{invoice.unit_number} · {invoice.property_name}</div>
                   </td>
-                  <td>{formatDate(invoice.billing_period_start)} - {formatDate(invoice.billing_period_end)}</td>
-                  <td>{formatDate(invoice.due_date)}</td>
-                  <td className="money">{formatCurrency(invoice.total_paisa)}</td>
-                  <td className="money">{formatCurrency(invoice.paid_paisa)}</td>
-                  <td className={`money ${invoice.outstanding_paisa > 0 ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'}`}>
+                  <td className="whitespace-nowrap text-[12.5px] text-ink-500 dark:text-ink-400">
+                    {formatDate(invoice.billing_period_start)} → {formatDate(invoice.billing_period_end)}
+                  </td>
+                  <td className="whitespace-nowrap text-[12.5px]">{formatDate(invoice.due_date)}</td>
+                  <td className="money whitespace-nowrap text-right">{formatCurrency(invoice.total_paisa)}</td>
+                  <td className="money whitespace-nowrap text-right text-emerald-700 dark:text-emerald-400">{formatCurrency(invoice.paid_paisa)}</td>
+                  <td className={`money whitespace-nowrap text-right ${invoice.outstanding_paisa > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-ink-400'}`}>
                     {formatCurrency(invoice.outstanding_paisa)}
                   </td>
                   <td><span className={`badge ${getStatusBadge(invoice.status)}`}>{invoice.status}</span></td>
@@ -409,6 +451,103 @@ export function InvoicesPage() {
           </table>
         </div>
       </div>
+
+      {/* Mobile Card List */}
+      <MobileCardList
+        items={invoices}
+        renderCard={(invoice) => (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="cell-mono">INV-{invoice.id.slice(0, 8).toUpperCase()}</span>
+              <span className={`badge ${getStatusBadge(invoice.status)}`}>{invoice.status}</span>
+            </div>
+            <p className="font-medium">{invoice.tenant_name}</p>
+            <p className="text-[12.5px] text-ink-500 dark:text-ink-400">{invoice.unit_number} · {invoice.property_name}</p>
+            <p className="text-[12.5px] text-ink-500 dark:text-ink-400">{formatDate(invoice.billing_period_start)} - {formatDate(invoice.billing_period_end)}</p>
+            <div className="grid grid-cols-3 gap-2">
+              <div className="min-w-0">
+                <span className="text-[11px] uppercase tracking-wide text-ink-400 dark:text-ink-500">Rent</span>
+                <div className="money whitespace-nowrap text-[12.5px]">{formatCurrency(invoice.total_paisa)}</div>
+              </div>
+              <div className="min-w-0">
+                <span className="text-[11px] uppercase tracking-wide text-ink-400 dark:text-ink-500">Paid</span>
+                <div className="money whitespace-nowrap text-[12.5px] text-emerald-700 dark:text-emerald-400">{formatCurrency(invoice.paid_paisa)}</div>
+              </div>
+              <div className="min-w-0">
+                <span className="text-[11px] uppercase tracking-wide text-ink-400 dark:text-ink-500">Outstanding</span>
+                <div className={`money whitespace-nowrap text-[12.5px] ${invoice.outstanding_paisa > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-ink-400'}`}>{formatCurrency(invoice.outstanding_paisa)}</div>
+              </div>
+            </div>
+          </div>
+        )}
+        primaryAction={(invoice) => {
+          if (canRemind(invoice)) {
+            return { content: (
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg>
+            ), ariaLabel: 'Send WhatsApp reminder', onClick: () => openReminderModal(invoice) };
+          }
+          return { content: (
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
+          ), ariaLabel: 'View details', onClick: () => openDetailModal(invoice.id) };
+        }}
+        secondaryActions={(invoice) => [
+          {
+            label: 'View Details',
+            icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>`,
+            onClick: () => openDetailModal(invoice.id),
+          },
+          ...(canRemind(invoice) ? [] : [{
+            label: 'Record Payment',
+            icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>`,
+            onClick: () => { setShowDetailModal(false); window.location.href = `/payments?invoice=${invoice.id}`; },
+          }]),
+        ]}
+        expandContent={(invoice, onClose) => canRemind(invoice) ? (
+          <ExpandableReminderForm
+            invoice={{
+              id: invoice.id,
+              tenant_name: invoice.tenant_name,
+              tenant_phone: '',
+              unit_number: invoice.unit_number,
+              building_name: invoice.building_name,
+              property_name: invoice.property_name,
+              outstanding_paisa: invoice.outstanding_paisa,
+              due_date: invoice.due_date,
+              status: invoice.status,
+            }}
+            reminderContext={{ phone: { valid: false, normalized: '', display: '', error: 'Load reminder to see phone' }, templates: { en: '', bn: '' } }}
+            onSend={async () => {}}
+            onCancel={onClose}
+          />
+        ) : invoice.outstanding_paisa > 0 ? (
+          <ExpandablePaymentForm
+            invoice={{
+              id: invoice.id,
+              tenant_name: invoice.tenant_name,
+              unit_number: invoice.unit_number,
+              building_name: invoice.building_name,
+              property_name: invoice.property_name,
+              outstanding_paisa: invoice.outstanding_paisa,
+              total_paisa: invoice.total_paisa,
+              paid_paisa: invoice.paid_paisa,
+              due_date: invoice.due_date,
+              status: invoice.status,
+            }}
+            onSubmit={async () => {}}
+            onCancel={onClose}
+          />
+        ) : null}
+        emptyState={
+          <EmptyState
+            illustration={EmptyIllustrations.Invoices}
+            title="No invoices found"
+            description="Generate rent for active agreements to create invoices."
+            primaryAction={{ label: 'Generate Rent', onClick: () => setShowGenerateModal(true) }}
+            secondaryAction={{ label: 'View Agreements', onClick: () => window.location.href = '/agreements' }}
+          />
+        }
+        loading={loading}
+      />
 
       {/* Invoice Detail Modal */}
       <Modal isOpen={showDetailModal} onClose={() => setShowDetailModal(false)} title="Invoice Details" size="lg">

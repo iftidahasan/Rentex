@@ -160,16 +160,18 @@ export function CommandPalette({ isOpen, onClose, actions }: CommandPaletteProps
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-16 px-4" role="dialog" aria-modal="true" aria-label="Command Palette">
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
-      <div className="relative w-full max-w-2xl bg-white dark:bg-gray-900 rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden animate-slide-down">
-        <div className="relative">
-          <kbd className="absolute left-4 top-4 text-xs px-2 py-1 bg-gray-100 dark:bg-gray-800 rounded text-gray-500 dark:text-gray-400">⌘K</kbd>
+    <div className="fixed inset-0 z-[70] flex items-start justify-center px-4 pt-[10vh]" role="dialog" aria-modal="true" aria-label="Command Palette">
+      <div className="absolute inset-0 bg-ink-950/50 backdrop-blur-sm animate-fade-in" onClick={onClose} aria-hidden="true" />
+      <div className="relative w-full max-w-xl overflow-hidden rounded-xl border border-ink-200 bg-white shadow-pop animate-scale-in dark:border-ink-700 dark:bg-ink-900">
+        <div className="flex items-center gap-2.5 border-b border-ink-100 px-4 dark:border-ink-800">
+          <svg className="h-4 w-4 flex-shrink-0 text-ink-400" fill="none" stroke="currentColor" strokeWidth={1.7} viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 15.75L20 20M17.25 10.75a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z" />
+          </svg>
           <input
             ref={inputRef}
             type="text"
-            className="w-full px-12 py-4 text-lg bg-transparent border-0 focus:outline-none placeholder-gray-400 dark:placeholder-gray-500"
-            placeholder="Search actions, jump anywhere..."
+            className="h-12 flex-1 border-0 bg-transparent px-0 text-[14px] text-ink-900 shadow-none focus:outline-none focus:ring-0 dark:text-white"
+            placeholder="Search actions, jump anywhere…"
             value={query}
             onChange={(e) => {
               setQuery(e.currentTarget.value);
@@ -179,18 +181,19 @@ export function CommandPalette({ isOpen, onClose, actions }: CommandPaletteProps
             autoFocus
             spellcheck={false}
           />
+          <kbd className="kbd flex-shrink-0">ESC</kbd>
         </div>
 
-        <div ref={listRef} className="max-h-[60vh] overflow-y-auto">
+        <div ref={listRef} className="max-h-[52vh] overflow-y-auto py-2">
           {query && allFilteredActions.length === 0 && (
-            <div className="px-4 py-8 text-center text-gray-500 dark:text-gray-400">
-              No actions found for "{query}"
+            <div className="px-4 py-10 text-center text-[13px] text-ink-500 dark:text-ink-400">
+              No results for “{query}”
             </div>
           )}
 
           {filteredGroups.map((group, groupIndex) => (
-            <div key={groupIndex} className="border-t border-gray-100 dark:border-gray-800">
-              <div className="px-4 py-2 text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider bg-gray-50 dark:bg-gray-900/50">
+            <div key={groupIndex} className="pb-1">
+              <div className="px-4 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-400 dark:text-ink-500">
                 {group.label}
               </div>
               {group.actions.map((action, actionIndex) => {
@@ -201,8 +204,8 @@ export function CommandPalette({ isOpen, onClose, actions }: CommandPaletteProps
                   <button
                     key={action.id}
                     type="button"
-                    className={`w-full px-4 py-3 text-left transition-colors ${
-                      isSelected ? 'bg-primary-50 dark:bg-primary-900/30' : 'hover:bg-gray-50 dark:hover:bg-gray-800/50'
+                    className={`mx-2 flex w-[calc(100%-1rem)] items-center gap-3 rounded-lg px-2.5 py-2 text-left transition-colors ${
+                      isSelected ? 'bg-brand-50 dark:bg-brand-500/10' : 'hover:bg-ink-50 dark:hover:bg-ink-800/60'
                     }`}
                     onClick={() => {
                       action.perform();
@@ -210,24 +213,26 @@ export function CommandPalette({ isOpen, onClose, actions }: CommandPaletteProps
                     }}
                     onMouseEnter={() => setSelectedIndex(globalIndex)}
                   >
-                    <div className="flex items-center gap-3">
-                      {action.icon && (
-                        <span className="w-5 h-5 text-gray-400 dark:text-gray-500 flex-shrink-0" dangerouslySetInnerHTML={{ __html: action.icon }} />
+                    {action.icon && (
+                      <span
+                        className={`flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md ring-1 ring-inset ${
+                          isSelected
+                            ? 'bg-white text-brand-700 ring-brand-600/15 dark:bg-ink-800 dark:text-brand-300 dark:ring-brand-400/20'
+                            : 'bg-ink-50 text-ink-500 ring-ink-200/70 dark:bg-ink-800 dark:text-ink-400 dark:ring-ink-700'
+                        }`}
+                      >
+                        <span className="h-4 w-4 [&>svg]:h-4 [&>svg]:w-4" dangerouslySetInnerHTML={{ __html: action.icon }} />
+                      </span>
+                    )}
+                    <span className="min-w-0 flex-1">
+                      <span className={`block truncate text-[13px] font-medium ${isSelected ? 'text-brand-800 dark:text-brand-200' : 'text-ink-800 dark:text-ink-100'}`}>
+                        {action.label}
+                      </span>
+                      {action.description && (
+                        <span className="mt-0.5 block truncate text-[11.5px] text-ink-500 dark:text-ink-400">{action.description}</span>
                       )}
-                      <div className="flex-1 min-w-0">
-                        <p className={`font-medium text-sm ${isSelected ? 'text-primary-600 dark:text-primary-400' : 'text-gray-900 dark:text-white'}`}>
-                          {action.label}
-                        </p>
-                        {action.description && (
-                          <p className="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">{action.description}</p>
-                        )}
-                      </div>
-                      {action.shortcut && (
-                        <kbd className="text-xs px-2 py-0.5 bg-gray-100 dark:bg-gray-800 rounded text-gray-500 dark:text-gray-400 font-mono">
-                          {action.shortcut}
-                        </kbd>
-                      )}
-                    </div>
+                    </span>
+                    {action.shortcut && <kbd className="kbd flex-shrink-0">{action.shortcut}</kbd>}
                   </button>
                 );
               })}
@@ -235,16 +240,16 @@ export function CommandPalette({ isOpen, onClose, actions }: CommandPaletteProps
           ))}
 
           {allFilteredActions.length === 0 && !query && (
-            <div className="px-4 py-8 text-center text-gray-500 dark:text-gray-400">
-              Type to search actions...
+            <div className="px-4 py-10 text-center text-[13px] text-ink-500 dark:text-ink-400">
+              Type to search actions…
             </div>
           )}
         </div>
 
-        <div className="px-4 py-2 border-t border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-900/50">
-          <p className="text-xs text-gray-400 dark:text-gray-500 text-center">
-            ↑↓ Navigate · Enter Select · Esc Close
-          </p>
+        <div className="flex items-center justify-center gap-4 border-t border-ink-100 bg-ink-50/60 px-4 py-2 text-[11px] text-ink-400 dark:border-ink-800 dark:bg-ink-950/40 dark:text-ink-500">
+          <span><kbd className="kbd">↑</kbd> <kbd className="kbd">↓</kbd> navigate</span>
+          <span><kbd className="kbd">↵</kbd> select</span>
+          <span><kbd className="kbd">esc</kbd> close</span>
         </div>
       </div>
     </div>

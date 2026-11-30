@@ -5,6 +5,7 @@ import { showToast } from '../components/Toaster';
 import { PageSkeleton } from '../components/LoadingSpinner';
 import { Modal } from '../components/Modal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { MobileCardList } from '../components/MobileCardList';
 
 interface Agreement {
   id: string;
@@ -172,23 +173,26 @@ export function AgreementsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="page-header flex flex-col sm:flex-row sm:items-center gap-4">
-        <h1 className="page-title">Rental Agreements</h1>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Rental agreements</h1>
+          <p className="page-subtitle">Active tenancies, rent terms and billing schedules across your portfolio.</p>
+        </div>
         <button onClick={openCreateModal} className="btn-primary" disabled={vacantUnits.length === 0 || tenants.length === 0}>
-          <PlusIcon className="w-5 h-5 mr-2" /> Create Agreement
+          <PlusIcon /> Create agreement
         </button>
       </div>
 
       {(vacantUnits.length === 0 || tenants.length === 0) && (
-        <div className="card p-6 bg-yellow-50 dark:bg-yellow-900/20 border-yellow-200 dark:border-yellow-800">
+        <div className="card border-amber-200 bg-amber-50/70 p-4 dark:border-amber-500/25 dark:bg-amber-500/10">
           <div className="flex items-start gap-3">
-            <ExclamationIcon className="w-5 h-5 text-yellow-600 dark:text-yellow-400 mt-0.5" />
+            <ExclamationIcon className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-600 dark:text-amber-400" />
             <div>
-              <p className="font-medium text-yellow-800 dark:text-yellow-300">Cannot create agreement</p>
-              <p className="text-sm text-yellow-700 dark:text-yellow-400 mt-1">
+              <p className="text-[13px] font-semibold text-amber-900 dark:text-amber-200">Cannot create an agreement yet</p>
+              <p className="mt-1 text-[12.5px] leading-5 text-amber-800 dark:text-amber-300/90">
                 {vacantUnits.length === 0 && 'No vacant units available. '}
                 {tenants.length === 0 && 'No active tenants available. '}
-                Please create units and tenants first.
+                Create units and tenants first, then link them with an agreement.
               </p>
             </div>
           </div>
@@ -196,12 +200,12 @@ export function AgreementsPage() {
       )}
 
       {/* Filters */}
-      <div className="card p-4">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="form-group">
+      <div className="toolbar">
+        <div className="flex-1">
+          <div className="form-group w-full sm:max-w-[260px]">
             <label htmlFor="status" className="label">Status</label>
             <select id="status" className="input" value={filters.status} onChange={(e: Event) => setFilters({ ...filters, status: (e.currentTarget as HTMLSelectElement).value })}>
-              <option value="">All Statuses</option>
+              <option value="">All statuses</option>
               <option value="active">Active</option>
               <option value="expired">Expired</option>
               <option value="terminated">Terminated</option>
@@ -209,50 +213,53 @@ export function AgreementsPage() {
             </select>
           </div>
         </div>
+        <div className="flex items-center justify-end pb-1.5 pl-1 text-[12px] text-ink-500 dark:text-ink-400">
+          {agreements.length} agreement{agreements.length === 1 ? '' : 's'}
+        </div>
       </div>
 
       {/* Agreements Table */}
-      <div className="card">
+      <div className="card hidden lg:block">
         <div className="table-container">
           <table className="table">
             <thead>
               <tr>
                 <th>Unit</th>
                 <th>Tenant</th>
-                <th>Property / Building</th>
-                <th>Start Date</th>
-                <th>End Date</th>
-                <th>Monthly Rent</th>
-                <th>Due Day</th>
+                <th>Property / building</th>
+                <th>Start date</th>
+                <th>End date</th>
+                <th className="text-right">Monthly rent</th>
+                <th>Due day</th>
                 <th>Status</th>
-                <th className="w-24">Actions</th>
+                <th className="text-right">Actions</th>
               </tr>
             </thead>
             <tbody>
               {agreements.map((agreement) => (
                 <tr key={agreement.id}>
-                  <td className="font-medium">{agreement.unit_number}</td>
+                  <td className="cell-primary whitespace-nowrap">{agreement.unit_number}</td>
                   <td>
-                    <div>{agreement.tenant_name}</div>
-                    <div className="text-sm text-gray-500 dark:text-gray-400">{agreement.tenant_phone}</div>
+                    <div className="cell-primary">{agreement.tenant_name}</div>
+                    <div className="cell-muted">{agreement.tenant_phone}</div>
                   </td>
                   <td>
-                    <div>{agreement.property_name}</div>
-                    <div className="text-sm text-gray-500 dark:text-gray-400">{agreement.building_name}</div>
+                    <div className="text-[13px]">{agreement.property_name}</div>
+                    <div className="cell-muted">{agreement.building_name}</div>
                   </td>
-                  <td>{formatDate(agreement.start_date)}</td>
-                  <td>{agreement.end_date ? formatDate(agreement.end_date) : '-'}</td>
-                  <td>{formatCurrency(agreement.monthly_rent_paisa)}</td>
-                  <td>{agreement.rent_due_day}</td>
+                  <td className="whitespace-nowrap text-[12.5px] text-ink-500 dark:text-ink-400">{formatDate(agreement.start_date)}</td>
+                  <td className="whitespace-nowrap text-[12.5px] text-ink-500 dark:text-ink-400">{agreement.end_date ? formatDate(agreement.end_date) : '—'}</td>
+                  <td className="money whitespace-nowrap text-right">{formatCurrency(agreement.monthly_rent_paisa)}</td>
+                  <td className="text-[12.5px] text-ink-500 dark:text-ink-400">{agreement.rent_due_day}</td>
                   <td><span className={`badge ${getStatusBadge(agreement.status)}`}>{agreement.status}</span></td>
                   <td>
-                    <div className="flex items-center gap-1">
-                      <button onClick={() => openEditModal(agreement)} className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-800" aria-label="Edit">
-                        <EditIcon className="w-4 h-4 text-gray-400" />
+                    <div className="flex items-center justify-end gap-1">
+                      <button onClick={() => openEditModal(agreement)} className="btn-icon h-8 w-8" aria-label="Edit agreement" title="Edit agreement">
+                        <EditIcon />
                       </button>
                       {agreement.status === 'active' && (
-                        <button onClick={() => setShowDeleteConfirm(agreement.id)} className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-800" aria-label="Terminate">
-                          <XIcon className="w-4 h-4 text-gray-400" />
+                        <button onClick={() => setShowDeleteConfirm(agreement.id)} className="btn-icon h-8 w-8 text-red-600 hover:border-red-200 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:border-red-500/30 dark:hover:bg-red-500/10" aria-label="Terminate agreement" title="Terminate agreement">
+                          <XIcon />
                         </button>
                       )}
                     </div>
@@ -261,8 +268,14 @@ export function AgreementsPage() {
               ))}
               {agreements.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="text-center py-12 text-gray-500 dark:text-gray-400">
-                    No agreements found. Click "Create Agreement" to create one.
+                  <td colSpan={9} className="py-12">
+                    <div className="empty-state">
+                      <div className="empty-state-icon">
+                        <DocumentIcon />
+                      </div>
+                      <p className="empty-state-title">No agreements found</p>
+                      <p className="empty-state-description">Link a tenant to a vacant unit to start billing rent.</p>
+                    </div>
                   </td>
                 </tr>
               )}
@@ -270,6 +283,62 @@ export function AgreementsPage() {
           </table>
         </div>
       </div>
+
+      {/* Mobile Agreement Cards */}
+      <MobileCardList
+        items={agreements}
+        renderCard={(agreement) => (
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-3">
+              <span className="cell-primary">{agreement.unit_number}</span>
+              <span className={`badge ${getStatusBadge(agreement.status)}`}>{agreement.status}</span>
+            </div>
+            <div>
+              <p className="font-medium">{agreement.tenant_name}</p>
+              <p className="text-[12.5px] text-ink-500 dark:text-ink-400">{agreement.tenant_phone}</p>
+            </div>
+            <p className="text-[12.5px] text-ink-500 dark:text-ink-400">
+              {agreement.property_name} · {agreement.building_name}
+            </p>
+            <div className="grid grid-cols-3 gap-2 border-t border-ink-100 pt-2.5 dark:border-ink-800">
+              <div className="min-w-0">
+                <span className="text-[11px] uppercase tracking-wide text-ink-400 dark:text-ink-500">Monthly rent</span>
+                <div className="money whitespace-nowrap text-[12.5px]">{formatCurrency(agreement.monthly_rent_paisa)}</div>
+              </div>
+              <div className="min-w-0">
+                <span className="text-[11px] uppercase tracking-wide text-ink-400 dark:text-ink-500">Due day</span>
+                <div className="text-[12.5px] tabular-nums">{agreement.rent_due_day}</div>
+              </div>
+              <div className="min-w-0">
+                <span className="text-[11px] uppercase tracking-wide text-ink-400 dark:text-ink-500">Start</span>
+                <div className="text-[12.5px] tabular-nums">{formatDate(agreement.start_date)}</div>
+              </div>
+            </div>
+          </div>
+        )}
+        secondaryActions={(agreement) => [
+          {
+            label: 'Edit agreement',
+            icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>`,
+            onClick: () => openEditModal(agreement),
+          },
+          ...(agreement.status === 'active' ? [{
+            label: 'Terminate agreement',
+            icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>`,
+            onClick: () => setShowDeleteConfirm(agreement.id),
+            danger: true,
+          }] : []),
+        ]}
+        emptyState={
+          <div className="empty-state">
+            <div className="empty-state-icon">
+              <DocumentIcon />
+            </div>
+            <p className="empty-state-title">No agreements found</p>
+            <p className="empty-state-description">Link a tenant to a vacant unit to start billing rent.</p>
+          </div>
+        }
+      />
 
       {/* Agreement Modal */}
       <Modal isOpen={showModal} onClose={() => setShowModal(false)} title={editingAgreement ? 'Edit Agreement' : 'Create Agreement'} size="lg">
@@ -391,4 +460,8 @@ function XIcon({ className }: { className?: string }) {
 
 function ExclamationIcon({ className }: { className?: string }) {
   return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>;
+}
+
+function DocumentIcon({ className }: { className?: string }) {
+  return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.6} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>;
 }

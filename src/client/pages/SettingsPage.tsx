@@ -114,7 +114,7 @@ export function SettingsPage() {
       {/* Tabs */}
       <div className="card">
         <div className="border-b border-gray-200 dark:border-gray-700">
-          <nav className="flex gap-4 p-4 overflow-x-auto whitespace-nowrap" role="tablist">
+          <nav className="flex gap-1 overflow-x-auto whitespace-nowrap p-2 sm:gap-4 sm:p-4" role="tablist">
             {[
               { id: 'profile', label: 'Profile', icon: UserIcon },
               { id: 'organization', label: 'Organization', icon: BuildingIcon },
@@ -125,7 +125,7 @@ export function SettingsPage() {
                 role="tab"
                 aria-selected={activeTab === tab.id}
                 onClick={() => setActiveTab(tab.id as any)}
-                className={`flex items-center gap-2 px-4 py-2 font-medium text-sm border-b-2 transition-colors ${
+                className={`flex items-center gap-1.5 border-b-2 px-2.5 py-2 text-sm font-medium transition-colors sm:gap-2 sm:px-4 ${
                   activeTab === tab.id
                     ? 'border-primary-500 text-primary-600 dark:text-primary-400'
                     : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
@@ -209,71 +209,73 @@ function ProfileTab({ user, currentOrg }: { user: any; currentOrg?: Organization
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-6 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">
-        <div className="w-20 h-20 rounded-full bg-primary-100 dark:bg-primary-900 flex items-center justify-center flex-shrink-0">
-          <UserIcon className="w-10 h-10 text-primary-600 dark:text-primary-400" />
-        </div>
+      <div className="flex items-center gap-4 rounded-lg border border-ink-200 bg-ink-50/60 p-4 dark:border-ink-800 dark:bg-ink-950/40">
+        <span className="avatar h-14 w-14 text-[18px]">
+          {(user?.name || 'U').split(' ').filter(Boolean).slice(0, 2).map((part: string) => part[0]).join('').toUpperCase()}
+        </span>
         <div className="min-w-0">
-          <h3 className="text-xl font-bold text-gray-900 dark:text-white truncate">{user?.name}</h3>
-          <p className="text-gray-500 dark:text-gray-400 truncate">{user?.email}</p>
-          <div className="flex items-center gap-2 mt-2 flex-wrap">
-            <span className="px-3 py-1 bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 rounded-full text-sm font-medium capitalize">
-              {user?.role?.replace('_', ' ')}
-            </span>
+          <h3 className="truncate text-[17px] font-semibold text-ink-900 dark:text-white">{user?.name}</h3>
+          <p className="truncate text-[12.5px] text-ink-500 dark:text-ink-400">{user?.email}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <span className="badge badge-info capitalize">{user?.role?.replace('_', ' ')}</span>
+            {currentOrg && <span className="badge badge-gray">{currentOrg.name}</span>}
           </div>
         </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="card p-6">
-          <h4 className="font-semibold text-gray-900 dark:text-white mb-4">Account Information</h4>
-          <dl className="space-y-3 text-sm">
-            <div className="flex justify-between gap-4">
-              <dt className="text-gray-500 dark:text-gray-400">Name</dt>
+        <div className="card p-5">
+          <h4 className="mb-3 text-[13px] font-semibold uppercase tracking-wider text-ink-500 dark:text-ink-400">Account information</h4>
+          <dl className="divide-y divide-ink-100 text-[13px] dark:divide-ink-800">
+            <div className="flex justify-between gap-4 py-2.5">
+              <dt className="text-ink-500 dark:text-ink-400">Name</dt>
               <dd className="font-medium text-right">{user?.name}</dd>
             </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-gray-500 dark:text-gray-400">Email</dt>
+            <div className="flex justify-between gap-4 py-2.5">
+              <dt className="text-ink-500 dark:text-ink-400">Email</dt>
               <dd className="font-medium text-right truncate">{user?.email}</dd>
             </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-gray-500 dark:text-gray-400">Role</dt>
+            <div className="flex justify-between gap-4 py-2.5">
+              <dt className="text-ink-500 dark:text-ink-400">Role</dt>
               <dd className="font-medium capitalize text-right">{user?.role?.replace('_', ' ')}</dd>
             </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-gray-500 dark:text-gray-400">Organization</dt>
+            <div className="flex justify-between gap-4 py-2.5">
+              <dt className="text-ink-500 dark:text-ink-400">Organization</dt>
               <dd className="font-medium text-right">{currentOrg?.name || user?.organization_id?.slice(0, 8)}</dd>
             </div>
           </dl>
         </div>
 
-        <div className="card p-6">
-          <h4 className="font-semibold text-gray-900 dark:text-white mb-4">Workspace Settings</h4>
+        <div className="card p-5">
+          <h4 className="mb-3 text-[13px] font-semibold uppercase tracking-wider text-ink-500 dark:text-ink-400">Workspace settings</h4>
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <p className="font-medium">Dark Mode</p>
-                <p className="text-sm text-gray-500 dark:text-gray-400">{darkMode ? 'Dark theme active' : 'Light theme active'}</p>
+                <p className="text-[13px] font-medium text-ink-900 dark:text-white">Dark mode</p>
+                <p className="text-[12px] text-ink-500 dark:text-ink-400">{darkMode ? 'Dark theme active' : 'Light theme active'}</p>
               </div>
               <button
                 type="button"
                 role="switch"
                 aria-checked={darkMode}
                 onClick={toggleDarkMode}
-                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${darkMode ? 'bg-primary-600' : 'bg-gray-300 dark:bg-gray-600'}`}
+                className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${darkMode ? 'bg-brand-600' : 'bg-ink-300 dark:bg-ink-700'}`}
                 aria-label="Toggle dark mode"
               >
-                <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition ${darkMode ? 'translate-x-6' : 'translate-x-1'}`} />
+                <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow ring-0 transition ${darkMode ? 'translate-x-[18px]' : 'translate-x-[3px]'}`} />
               </button>
             </div>
-            <div className="pt-3 border-t border-gray-100 dark:border-gray-700 text-sm space-y-1.5">
-              <div className="flex justify-between">
-                <span className="text-gray-500 dark:text-gray-400">Currency & Timezone</span>
-                <span className="font-medium">BDT (৳) · Asia/Dhaka</span>
+            <div className="space-y-2.5 border-t border-ink-100 pt-3 text-[12.5px] dark:border-ink-800">
+              <div className="flex items-center justify-between gap-4">
+                <span className="text-ink-500 dark:text-ink-400">Currency & timezone</span>
+                <span className="font-medium text-ink-800 dark:text-ink-200">BDT (৳) · Asia/Dhaka</span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-gray-500 dark:text-gray-400">Rent Reminders</span>
-                <span className="font-medium">WhatsApp Click-to-Chat (SMS: Coming Soon)</span>
+              <div className="flex items-start justify-between gap-4">
+                <span className="flex-shrink-0 text-ink-500 dark:text-ink-400">Rent reminders</span>
+                <span className="flex flex-wrap items-center justify-end gap-1.5">
+                  <span className="badge badge-success">WhatsApp</span>
+                  <span className="badge badge-gray">SMS · Coming soon</span>
+                </span>
               </div>
             </div>
           </div>
@@ -321,7 +323,7 @@ function MembersTab({ members, userId, onInvite, onUpdate, onDelete, loading }: 
       <div className="flex items-center justify-between">
         <h3 className="font-semibold text-gray-900 dark:text-white">Organization Members</h3>
         <button onClick={onInvite} className="btn-primary">
-          <PlusIcon className="w-4 h-4 mr-2" /> Invite Member
+          <PlusIcon /> Invite Member
         </button>
       </div>
 
