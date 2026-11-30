@@ -1080,24 +1080,24 @@ function UnitDrawer({
                   </div>
                 )}
               </dl>
-              <div className="flex gap-2 pt-2 border-t border-emerald-200 dark:border-emerald-500/20">
+              <div className="flex flex-col sm:flex-row gap-2 pt-2 border-t border-emerald-200 dark:border-emerald-500/20">
                 <button
                   type="button"
-                  className="btn-secondary text-sm flex-1"
+                  className="btn-secondary text-sm"
                   onClick={() => { window.location.href = `/agreements?unit=${unit.id}`; onClose(); }}
                 >
                   <DocumentIcon /> View Agreement
                 </button>
                 <button
                   type="button"
-                  className="btn-secondary text-sm flex-1"
+                  className="btn-secondary text-sm"
                   onClick={() => { window.location.href = `/invoices?unit=${unit.id}`; onClose(); }}
                 >
                   <DocumentCurrencyIcon /> View Invoices
                 </button>
                 <button
                   type="button"
-                  className="btn-primary text-sm flex-1"
+                  className="btn-primary text-sm"
                   onClick={() => { window.location.href = `/payments?unit=${unit.id}`; onClose(); }}
                 >
                   <WalletIcon /> Record Payment
@@ -1136,17 +1136,17 @@ function UnitDrawer({
               <p className="text-sm text-gray-700 dark:text-gray-300">
                 This unit is currently vacant and ready for a new tenant.
               </p>
-              <div className="flex gap-2 pt-2 border-t border-blue-200 dark:border-blue-500/20">
+              <div className="flex flex-col sm:flex-row gap-2 pt-2 border-t border-blue-200 dark:border-blue-500/20">
                 <button
                   type="button"
-                  className="btn-primary text-sm flex-1"
+                  className="btn-primary text-sm"
                   onClick={() => { window.location.href = `/agreements?unit=${unit.id}`; onClose(); }}
                 >
                   <PlusIcon /> Create Agreement
                 </button>
                 <button
                   type="button"
-                  className="btn-secondary text-sm flex-1"
+                  className="btn-secondary text-sm"
                   onClick={() => { window.location.href = `/units`; onClose(); }}
                 >
                   <EditIcon /> Edit Unit
