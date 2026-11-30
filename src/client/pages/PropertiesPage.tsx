@@ -1,0 +1,710 @@
+import { useState, useEffect } from 'preact/hooks';
+import { propertyApi, ownerApi, buildingApi, floorApi } from '../utils/api';
+import { LoadingSpinner } from '../components/LoadingSpinner';
+import { showToast } from '../components/Toaster';
+import { Modal } from '../components/Modal';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+
+interface Property {
+  id: string;
+  name: string;
+  property_type: string;
+  address: string;
+  status: string;
+  owner_id: string;
+  owner_name: string;
+  created_at: string;
+}
+
+interface Owner {
+  id: string;
+  name: string;
+  phone: string;
+  email: string | null;
+  notes?: string | null;
+}
+
+interface Building {
+  id: string;
+  name: string;
+  property_id: string;
+  address?: string | null;
+  notes?: string | null;
+  floor_count: number;
+  unit_count: number;
+  occupied_units: number;
+}
+
+export function PropertiesPage() {
+  const [properties, setProperties] = useState<Property[]>([]);
+  const [owners, setOwners] = useState<Owner[]>([]);
+  const [buildings, setBuildings] = useState<Building[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
+
+  const [showPropertyModal, setShowPropertyModal] = useState(false);
+  const [editingProperty, setEditingProperty] = useState<Property | null>(null);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState<string | null>(null);
+
+  const [showBuildingModal, setShowBuildingModal] = useState(false);
+  const [editingBuilding, setEditingBuilding] = useState<Building | null>(null);
+  const [showDeleteBuildingConfirm, setShowDeleteBuildingConfirm] = useState<string | null>(null);
+
+  const [showFloorModal, setShowFloorModal] = useState(false);
+  const [floorForm, setFloorForm] = useState({ buildingId: '', floorLabel: '', sortOrder: 0 });
+
+  const [showOwnersModal, setShowOwnersModal] = useState(false);
+  const [editingOwner, setEditingOwner] = useState<Owner | null>(null);
+  const [ownerForm, setOwnerForm] = useState({ name: '', phone: '', email: '', notes: '' });
+
+  const [propertyForm, setPropertyForm] = useState({
+    ownerId: '',
+    name: '',
+    propertyType: 'residential',
+    address: '',
+    status: 'active',
+  });
+
+  const [buildingForm, setBuildingForm] = useState({
+    name: '',
+    address: '',
+    notes: '',
+  });
+
+  const loadData = async () => {
+    try {
+      setLoading(true);
+      const [propsRes, ownersRes] = await Promise.all([
+        propertyApi.list(),
+        ownerApi.list(),
+      ]);
+      if (propsRes.success) {
+        const list = propsRes.data.properties as Property[];
+        setProperties(list);
+        if (list.length > 0 && !selectedProperty) {
+          setSelectedProperty(list[0]);
+          loadBuildings(list[0].id);
+        } else if (selectedProperty) {
+          const updated = list.find((p) => p.id === selectedProperty.id) || null;
+          setSelectedProperty(updated);
+          if (updated) loadBuildings(updated.id);
+        }
+      }
+      if (ownersRes.success) setOwners(ownersRes.data.owners);
+    } catch (error: any) {
+      showToast({ type: 'error', title: 'Failed to load data', message: error.message });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const loadBuildings = async (propertyId: string) => {
+    try {
+      const res = await buildingApi.list(propertyId);
+      if (res.success) setBuildings(res.data.buildings);
+    } catch (error: any) {
+      showToast({ type: 'error', title: 'Failed to load buildings', message: error.message });
+    }
+  };
+
+  const handlePropertyClick = (property: Property) => {
+    setSelectedProperty(property);
+    loadBuildings(property.id);
+  };
+
+  const openCreateModal = () => {
+    if (owners.length === 0) {
+      showToast({ type: 'warning', title: 'Add an owner first', message: 'Create a property owner before adding a property.' });
+      openOwnersModal();
+      return;
+    }
+    setEditingProperty(null);
+    setPropertyForm({ ownerId: owners[0]?.id || '', name: '', propertyType: 'residential', address: '', status: 'active' });
+    setShowPropertyModal(true);
+  };
+
+  const openEditModal = (property: Property) => {
+    setEditingProperty(property);
+    setPropertyForm({
+      ownerId: property.owner_id,
+      name: property.name,
+      propertyType: property.property_type,
+      address: property.address,
+      status: property.status,
+    });
+    setShowPropertyModal(true);
+  };
+
+  const handleSubmit = async (e: Event) => {
+    e.preventDefault();
+    try {
+      if (editingProperty) {
+        const res = await propertyApi.update(editingProperty.id, propertyForm);
+        if (res.success) {
+          showToast({ type: 'success', title: 'Property updated' });
+          loadData();
+        }
+      } else {
+        const res = await propertyApi.create(propertyForm);
+        if (res.success) {
+          showToast({ type: 'success', title: 'Property created' });
+          loadData();
+        }
+      }
+      setShowPropertyModal(false);
+    } catch (error: any) {
+      showToast({ type: 'error', title: 'Failed to save', message: error.message });
+    }
+  };
+
+  const handleDelete = async (propertyId: string) => {
+    try {
+      const res = await propertyApi.delete(propertyId);
+      if (res.success) {
+        showToast({ type: 'success', title: 'Property deleted' });
+        if (selectedProperty?.id === propertyId) {
+          setSelectedProperty(null);
+          setBuildings([]);
+        }
+        loadData();
+      }
+    } catch (error: any) {
+      showToast({ type: 'error', title: 'Failed to delete', message: error.message });
+    }
+    setShowDeleteConfirm(null);
+  };
+
+  // Building handlers
+  const openBuildingCreateModal = () => {
+    if (!selectedProperty) return;
+    setEditingBuilding(null);
+    setBuildingForm({ name: '', address: '', notes: '' });
+    setShowBuildingModal(true);
+  };
+
+  const openBuildingEditModal = (building: Building) => {
+    setEditingBuilding(building);
+    setBuildingForm({
+      name: building.name,
+      address: building.address || '',
+      notes: building.notes || '',
+    });
+    setShowBuildingModal(true);
+  };
+
+  const handleBuildingSubmit = async (e: Event) => {
+    e.preventDefault();
+    if (!selectedProperty) return;
+    try {
+      if (editingBuilding) {
+        const res = await buildingApi.update(editingBuilding.id, {
+          name: buildingForm.name,
+          address: buildingForm.address || undefined,
+          notes: buildingForm.notes || undefined,
+        });
+        if (res.success) {
+          showToast({ type: 'success', title: 'Building updated' });
+          loadBuildings(selectedProperty.id);
+        }
+      } else {
+        const res = await buildingApi.create({
+          propertyId: selectedProperty.id,
+          name: buildingForm.name,
+          address: buildingForm.address || undefined,
+          notes: buildingForm.notes || undefined,
+        });
+        if (res.success) {
+          showToast({ type: 'success', title: 'Building added' });
+          loadBuildings(selectedProperty.id);
+        }
+      }
+      setShowBuildingModal(false);
+    } catch (error: any) {
+      showToast({ type: 'error', title: 'Failed to save building', message: error.message });
+    }
+  };
+
+  const handleDeleteBuilding = async (buildingId: string) => {
+    if (!selectedProperty) return;
+    try {
+      const res = await buildingApi.delete(buildingId);
+      if (res.success) {
+        showToast({ type: 'success', title: 'Building deleted' });
+        loadBuildings(selectedProperty.id);
+      }
+    } catch (error: any) {
+      showToast({ type: 'error', title: 'Failed to delete building', message: error.message });
+    }
+    setShowDeleteBuildingConfirm(null);
+  };
+
+  // Floor handler
+  const openAddFloorModal = (building: Building) => {
+    setFloorForm({
+      buildingId: building.id,
+      floorLabel: '',
+      sortOrder: building.floor_count ?? 0,
+    });
+    setShowFloorModal(true);
+  };
+
+  const handleFloorSubmit = async (e: Event) => {
+    e.preventDefault();
+    if (!selectedProperty) return;
+    try {
+      const res = await floorApi.create(floorForm);
+      if (res.success) {
+        showToast({ type: 'success', title: 'Floor added' });
+        setShowFloorModal(false);
+        loadBuildings(selectedProperty.id);
+      }
+    } catch (error: any) {
+      showToast({ type: 'error', title: 'Failed to add floor', message: error.message });
+    }
+  };
+
+  // Owner handlers
+  const openOwnersModal = () => {
+    setEditingOwner(null);
+    setOwnerForm({ name: '', phone: '', email: '', notes: '' });
+    setShowOwnersModal(true);
+  };
+
+  const handleOwnerSubmit = async (e: Event) => {
+    e.preventDefault();
+    try {
+      if (editingOwner) {
+        const res = await ownerApi.update(editingOwner.id, {
+          name: ownerForm.name,
+          phone: ownerForm.phone,
+          email: ownerForm.email || undefined,
+          notes: ownerForm.notes || undefined,
+        });
+        if (res.success) {
+          showToast({ type: 'success', title: 'Owner updated' });
+        }
+      } else {
+        const res = await ownerApi.create({
+          name: ownerForm.name,
+          phone: ownerForm.phone,
+          email: ownerForm.email || undefined,
+          notes: ownerForm.notes || undefined,
+        });
+        if (res.success) {
+          showToast({ type: 'success', title: 'Owner created' });
+        }
+      }
+      setEditingOwner(null);
+      setOwnerForm({ name: '', phone: '', email: '', notes: '' });
+      const ownersRes = await ownerApi.list();
+      if (ownersRes.success) setOwners(ownersRes.data.owners);
+      loadData();
+    } catch (error: any) {
+      showToast({ type: 'error', title: 'Failed to save owner', message: error.message });
+    }
+  };
+
+  if (loading) return <LoadingSpinner />;
+
+  return (
+    <div className="space-y-6">
+      <div className="page-header flex flex-col sm:flex-row sm:items-center gap-4">
+        <div>
+          <h1 className="page-title">Properties & Portfolio</h1>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+            {owners.length} owner{owners.length === 1 ? '' : 's'} · {properties.length} propert{properties.length === 1 ? 'y' : 'ies'}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={openOwnersModal} className="btn-secondary">
+            <UsersIcon className="w-4 h-4 mr-2" /> Manage Owners ({owners.length})
+          </button>
+          <button type="button" onClick={openCreateModal} className="btn-primary">
+            <PlusIcon className="w-5 h-5 mr-2" /> Add Property
+          </button>
+        </div>
+      </div>
+
+      <div className="grid lg:grid-cols-3 gap-6">
+        {/* Properties List */}
+        <div className="lg:col-span-1 card">
+          <div className="p-4 border-b border-gray-200 dark:border-gray-700">
+            <h2 className="font-semibold text-gray-900 dark:text-white">Properties</h2>
+          </div>
+          <div className="divide-y divide-gray-200 dark:divide-gray-700">
+            {properties.map((prop) => (
+              <div
+                key={prop.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => handlePropertyClick(prop)}
+                onKeyDown={(e: KeyboardEvent) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    handlePropertyClick(prop);
+                  }
+                }}
+                className={`w-full p-4 text-left cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors ${
+                  selectedProperty?.id === prop.id ? 'bg-primary-50 dark:bg-primary-900/20 border-l-4 border-primary-500' : ''
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium text-gray-900 dark:text-white truncate">{prop.name}</p>
+                    <p className="text-xs text-primary-600 dark:text-primary-400 truncate mt-0.5">Owner: {prop.owner_name}</p>
+                    <p className="text-sm text-gray-500 dark:text-gray-400 truncate mt-0.5">{prop.address}</p>
+                    <div className="flex items-center gap-2 mt-2">
+                      <span className={`badge ${getTypeBadge(prop.property_type)}`}>{prop.property_type}</span>
+                      <span className={`badge ${getStatusBadge(prop.status)}`}>{prop.status}</span>
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 mt-3 pt-2 border-t border-gray-100 dark:border-gray-800">
+                  <button
+                    type="button"
+                    onClick={(e: Event) => { e.stopPropagation(); openEditModal(prop); }}
+                    className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500"
+                    aria-label="Edit property"
+                  >
+                    <EditIcon className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e: Event) => { e.stopPropagation(); setShowDeleteConfirm(prop.id); }}
+                    className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500 hover:text-red-500"
+                    aria-label="Delete property"
+                  >
+                    <TrashIcon className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+            {properties.length === 0 && (
+              <div className="p-8 text-center text-gray-500 dark:text-gray-400">
+                No properties yet. Click "Add Property" to create one.
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Buildings List */}
+        <div className="lg:col-span-2 card">
+          <div className="p-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between gap-2">
+            <div>
+              <h2 className="font-semibold text-gray-900 dark:text-white">
+                {selectedProperty ? `Buildings in ${selectedProperty.name}` : 'Select a property to view buildings'}
+              </h2>
+              {selectedProperty && (
+                <p className="text-xs text-gray-500 dark:text-gray-400">Owner: {selectedProperty.owner_name}</p>
+              )}
+            </div>
+            {selectedProperty && (
+              <button
+                type="button"
+                onClick={openBuildingCreateModal}
+                className="btn-secondary text-sm"
+              >
+                <PlusIcon className="w-4 h-4 mr-1" /> Add Building
+              </button>
+            )}
+          </div>
+
+          {selectedProperty ? (
+            <div className="p-4">
+              {buildings.length === 0 ? (
+                <div className="text-center py-12 text-gray-500 dark:text-gray-400">
+                  <BuildingIcon className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                  <p>No buildings yet. Click "Add Building" to create one.</p>
+                </div>
+              ) : (
+                <div className="grid gap-4 md:grid-cols-2">
+                  {buildings.map((building) => {
+                    const floorCount = building.floor_count ?? 0;
+                    const unitCount = building.unit_count ?? 0;
+                    const occupiedUnits = building.occupied_units ?? 0;
+                    const occupancyPct = unitCount > 0 ? Math.round((occupiedUnits / unitCount) * 100) : 0;
+                    return (
+                      <div key={building.id} className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg space-y-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <p className="font-medium text-gray-900 dark:text-white">{building.name}</p>
+                            <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+                              {floorCount} floor{floorCount === 1 ? '' : 's'} · {unitCount} unit{unitCount === 1 ? '' : 's'}
+                            </p>
+                          </div>
+                          <div className="text-right">
+                            <p className="text-sm font-medium text-gray-900 dark:text-white tabular-nums">
+                              {occupiedUnits} / {unitCount} occupied
+                            </p>
+                            <div className="w-28 h-2 bg-gray-200 dark:bg-gray-700 rounded-full mt-1 overflow-hidden">
+                              <div className="h-full bg-primary-600 rounded-full" style={{ width: `${occupancyPct}%` }} />
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between pt-2 border-t border-gray-100 dark:border-gray-800">
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => openAddFloorModal(building)}
+                              className="text-xs font-medium text-primary-600 dark:text-primary-400 hover:underline"
+                            >
+                              + Add Floor
+                            </button>
+                            <span className="text-gray-300 dark:text-gray-600">·</span>
+                            <a href="/units" className="text-xs font-medium text-gray-600 dark:text-gray-300 hover:underline">
+                              View Units
+                            </a>
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => openBuildingEditModal(building)}
+                              className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500"
+                              aria-label="Edit building"
+                            >
+                              <EditIcon className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setShowDeleteBuildingConfirm(building.id)}
+                              className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500 hover:text-red-500"
+                              aria-label="Delete building"
+                            >
+                              <TrashIcon className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="p-12 text-center text-gray-500 dark:text-gray-400">
+              <BuildingIcon className="w-16 h-16 mx-auto mb-4 opacity-30" />
+              <p>Select a property from the list to view its buildings</p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Property Modal */}
+      <Modal isOpen={showPropertyModal} onClose={() => setShowPropertyModal(false)} title={editingProperty ? 'Edit Property' : 'Add Property'}>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="form-group">
+            <label htmlFor="ownerId" className="label">Owner *</label>
+            <select id="ownerId" className="input" value={propertyForm.ownerId} onChange={(e: Event) => setPropertyForm({ ...propertyForm, ownerId: (e.currentTarget as HTMLSelectElement).value })} required>
+              {owners.map((owner) => (
+                <option key={owner.id} value={owner.id}>{owner.name}</option>
+              ))}
+            </select>
+          </div>
+          <div className="form-group">
+            <label htmlFor="name" className="label">Property Name *</label>
+            <input id="name" type="text" className="input" value={propertyForm.name} onChange={(e: Event) => setPropertyForm({ ...propertyForm, name: (e.currentTarget as HTMLInputElement).value })} placeholder="Gulshan Heights" required />
+          </div>
+          <div className="form-group">
+            <label htmlFor="propertyType" className="label">Property Type *</label>
+            <select id="propertyType" className="input" value={propertyForm.propertyType} onChange={(e: Event) => setPropertyForm({ ...propertyForm, propertyType: (e.currentTarget as HTMLSelectElement).value })} required>
+              <option value="residential">Residential</option>
+              <option value="commercial">Commercial</option>
+              <option value="mixed">Mixed Use</option>
+            </select>
+          </div>
+          <div className="form-group">
+            <label htmlFor="address" className="label">Address *</label>
+            <textarea id="address" className="input" rows={3} value={propertyForm.address} onChange={(e: Event) => setPropertyForm({ ...propertyForm, address: (e.currentTarget as HTMLTextAreaElement).value })} placeholder="House 12, Road 45, Gulshan-1, Dhaka-1212" required />
+          </div>
+          <div className="form-group">
+            <label htmlFor="status" className="label">Status</label>
+            <select id="status" className="input" value={propertyForm.status} onChange={(e: Event) => setPropertyForm({ ...propertyForm, status: (e.currentTarget as HTMLSelectElement).value })}>
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+              <option value="under_construction">Under Construction</option>
+            </select>
+          </div>
+          <div className="flex justify-end gap-3 pt-4">
+            <button type="button" onClick={() => setShowPropertyModal(false)} className="btn-secondary">Cancel</button>
+            <button type="submit" className="btn-primary">{editingProperty ? 'Update' : 'Create'}</button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Building Modal */}
+      <Modal isOpen={showBuildingModal} onClose={() => setShowBuildingModal(false)} title={editingBuilding ? 'Edit Building' : 'Add Building'}>
+        <form onSubmit={handleBuildingSubmit} className="space-y-4">
+          <div className="form-group">
+            <label htmlFor="buildingName" className="label">Building Name *</label>
+            <input id="buildingName" type="text" className="input" value={buildingForm.name} onChange={(e: Event) => setBuildingForm({ ...buildingForm, name: (e.currentTarget as HTMLInputElement).value })} placeholder="Tower A" required />
+          </div>
+          <div className="form-group">
+            <label htmlFor="buildingAddress" className="label">Building Address (optional)</label>
+            <input id="buildingAddress" type="text" className="input" value={buildingForm.address} onChange={(e: Event) => setBuildingForm({ ...buildingForm, address: (e.currentTarget as HTMLInputElement).value })} placeholder="Block C, Plot 12" />
+          </div>
+          <div className="form-group">
+            <label htmlFor="buildingNotes" className="label">Notes (optional)</label>
+            <textarea id="buildingNotes" className="input" rows={2} value={buildingForm.notes} onChange={(e: Event) => setBuildingForm({ ...buildingForm, notes: (e.currentTarget as HTMLTextAreaElement).value })} />
+          </div>
+          <div className="flex justify-end gap-3 pt-4">
+            <button type="button" onClick={() => setShowBuildingModal(false)} className="btn-secondary">Cancel</button>
+            <button type="submit" className="btn-primary">{editingBuilding ? 'Update' : 'Add Building'}</button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Floor Modal */}
+      <Modal isOpen={showFloorModal} onClose={() => setShowFloorModal(false)} title="Add Floor">
+        <form onSubmit={handleFloorSubmit} className="space-y-4">
+          <div className="form-group">
+            <label htmlFor="floorLabel" className="label">Floor Label *</label>
+            <input id="floorLabel" type="text" className="input" value={floorForm.floorLabel} onChange={(e: Event) => setFloorForm({ ...floorForm, floorLabel: (e.currentTarget as HTMLInputElement).value })} placeholder="1st Floor" required />
+          </div>
+          <div className="form-group">
+            <label htmlFor="sortOrder" className="label">Sort Order</label>
+            <input id="sortOrder" type="number" className="input" value={floorForm.sortOrder} onChange={(e: Event) => setFloorForm({ ...floorForm, sortOrder: parseInt((e.currentTarget as HTMLInputElement).value, 10) || 0 })} min="0" />
+          </div>
+          <div className="flex justify-end gap-3 pt-4">
+            <button type="button" onClick={() => setShowFloorModal(false)} className="btn-secondary">Cancel</button>
+            <button type="submit" className="btn-primary">Add Floor</button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Owners Management Modal */}
+      <Modal isOpen={showOwnersModal} onClose={() => setShowOwnersModal(false)} title="Property Owners" size="lg">
+        <div className="space-y-6">
+          <div className="space-y-2 max-h-56 overflow-y-auto">
+            {owners.map((owner) => (
+              <div key={owner.id} className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-900/40 border border-gray-200 dark:border-gray-700">
+                <div>
+                  <p className="font-medium text-gray-900 dark:text-white">{owner.name}</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">{owner.phone}{owner.email ? ` · ${owner.email}` : ''}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingOwner(owner);
+                    setOwnerForm({
+                      name: owner.name,
+                      phone: owner.phone,
+                      email: owner.email || '',
+                      notes: owner.notes || '',
+                    });
+                  }}
+                  className="btn-secondary text-xs py-1 px-2.5"
+                >
+                  Edit
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <form onSubmit={handleOwnerSubmit} className="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-4">
+            <h4 className="font-medium text-gray-900 dark:text-white">
+              {editingOwner ? `Edit Owner: ${editingOwner.name}` : 'Add New Owner'}
+            </h4>
+            <div className="form-row">
+              <div className="form-group">
+                <label htmlFor="ownerName" className="label">Name *</label>
+                <input id="ownerName" type="text" className="input" value={ownerForm.name} onChange={(e: Event) => setOwnerForm({ ...ownerForm, name: (e.currentTarget as HTMLInputElement).value })} placeholder="Md. Rahman" required />
+              </div>
+              <div className="form-group">
+                <label htmlFor="ownerPhone" className="label">Phone *</label>
+                <input id="ownerPhone" type="tel" className="input" value={ownerForm.phone} onChange={(e: Event) => setOwnerForm({ ...ownerForm, phone: (e.currentTarget as HTMLInputElement).value })} placeholder="+8801712345678" required />
+              </div>
+            </div>
+            <div className="form-row">
+              <div className="form-group">
+                <label htmlFor="ownerEmail" className="label">Email</label>
+                <input id="ownerEmail" type="email" className="input" value={ownerForm.email} onChange={(e: Event) => setOwnerForm({ ...ownerForm, email: (e.currentTarget as HTMLInputElement).value })} placeholder="owner@example.com" />
+              </div>
+              <div className="form-group">
+                <label htmlFor="ownerNotes" className="label">Notes</label>
+                <input id="ownerNotes" type="text" className="input" value={ownerForm.notes} onChange={(e: Event) => setOwnerForm({ ...ownerForm, notes: (e.currentTarget as HTMLInputElement).value })} />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              {editingOwner && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingOwner(null);
+                    setOwnerForm({ name: '', phone: '', email: '', notes: '' });
+                  }}
+                  className="btn-secondary"
+                >
+                  Reset
+                </button>
+              )}
+              <button type="submit" className="btn-primary">{editingOwner ? 'Update Owner' : 'Add Owner'}</button>
+            </div>
+          </form>
+        </div>
+      </Modal>
+
+      <ConfirmDialog
+        isOpen={!!showDeleteConfirm}
+        onClose={() => setShowDeleteConfirm(null)}
+        onConfirm={() => handleDelete(showDeleteConfirm!)}
+        title="Delete Property"
+        message="Are you sure you want to delete this property? This action cannot be undone."
+        confirmText="Delete"
+        confirmClass="btn-danger"
+      />
+
+      <ConfirmDialog
+        isOpen={!!showDeleteBuildingConfirm}
+        onClose={() => setShowDeleteBuildingConfirm(null)}
+        onConfirm={() => handleDeleteBuilding(showDeleteBuildingConfirm!)}
+        title="Delete Building"
+        message="Are you sure you want to delete this building? Buildings with floors cannot be deleted."
+        confirmText="Delete"
+        confirmClass="btn-danger"
+      />
+    </div>
+  );
+}
+
+function getTypeBadge(type: string) {
+  switch (type) {
+    case 'residential': return 'badge-info';
+    case 'commercial': return 'badge-warning';
+    case 'mixed': return 'badge-gray';
+    default: return 'badge-gray';
+  }
+}
+
+function getStatusBadge(status: string) {
+  switch (status) {
+    case 'active': return 'badge-success';
+    case 'inactive': return 'badge-gray';
+    case 'under_construction': return 'badge-warning';
+    default: return 'badge-gray';
+  }
+}
+
+function PlusIcon({ className }: { className?: string }) {
+  return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>;
+}
+
+function UsersIcon({ className }: { className?: string }) {
+  return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>;
+}
+
+function BuildingIcon({ className }: { className?: string }) {
+  return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>;
+}
+
+function EditIcon({ className }: { className?: string }) {
+  return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>;
+}
+
+function TrashIcon({ className }: { className?: string }) {
+  return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>;
+}

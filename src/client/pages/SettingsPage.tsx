@@ -1,0 +1,370 @@
+import { useState, useEffect } from 'preact/hooks';
+import { useAuth } from '../hooks/useAuth';
+import { authApi, organizationApi } from '../utils/api';
+import { showToast } from '../components/Toaster';
+import { Modal } from '../components/Modal';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import { LoadingSpinner } from '../components/LoadingSpinner';
+
+interface Organization {
+  id: string;
+  name: string;
+  type: string;
+  role: string;
+}
+
+interface Member {
+  id: string;
+  user_id: string;
+  role: string;
+  status: string;
+  created_at: string;
+  name: string;
+  email: string;
+  phone: string | null;
+}
+
+export function SettingsPage() {
+  const { user, switchOrganization, refresh } = useAuth();
+  const [activeTab, setActiveTab] = useState<'profile' | 'organization' | 'members'>('profile');
+  const [organizations, setOrganizations] = useState<Organization[]>([]);
+  const [members, setMembers] = useState<Member[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [showInviteModal, setShowInviteModal] = useState(false);
+  const [inviteForm, setInviteForm] = useState({ email: '', role: 'staff' });
+  const [showDeleteMemberConfirm, setShowDeleteMemberConfirm] = useState<string | null>(null);
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const loadData = async () => {
+    try {
+      setLoading(true);
+      const [orgsRes, membersRes] = await Promise.all([
+        authApi.organizations(),
+        organizationApi.getMembers(),
+      ]);
+      if (orgsRes.success) setOrganizations(orgsRes.data.organizations);
+      if (membersRes.success) setMembers(membersRes.data.members);
+    } catch (error: any) {
+      showToast({ type: 'error', title: 'Failed to load data', message: error.message });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSwitchOrg = async (orgId: string) => {
+    try {
+      await switchOrganization(orgId);
+      loadData();
+    } catch (error: any) {
+      showToast({ type: 'error', title: 'Failed to switch', message: error.message });
+    }
+  };
+
+  const handleInvite = async (e: Event) => {
+    e.preventDefault();
+    try {
+      const res = await organizationApi.inviteMember(inviteForm);
+      if (res.success) {
+        showToast({ type: 'success', title: 'Member invited' });
+        setShowInviteModal(false);
+        setInviteForm({ email: '', role: 'staff' });
+        loadData();
+      }
+    } catch (error: any) {
+      showToast({ type: 'error', title: 'Failed to invite', message: error.message });
+    }
+  };
+
+  const handleUpdateMember = async (memberId: string, data: { role?: string; status?: string }) => {
+    try {
+      const res = await organizationApi.updateMember(memberId, data);
+      if (res.success) {
+        showToast({ type: 'success', title: 'Member updated' });
+        loadData();
+      }
+    } catch (error: any) {
+      showToast({ type: 'error', title: 'Failed to update', message: error.message });
+    }
+  };
+
+  const handleDeleteMember = async (memberId: string) => {
+    try {
+      const res = await organizationApi.removeMember(memberId);
+      if (res.success) {
+        showToast({ type: 'success', title: 'Member removed' });
+        loadData();
+      }
+    } catch (error: any) {
+      showToast({ type: 'error', title: 'Failed to remove', message: error.message });
+    }
+    setShowDeleteMemberConfirm(null);
+  };
+
+  return (
+    <div className="space-y-6 max-w-4xl">
+      <div className="page-header">
+        <h1 className="page-title">Settings</h1>
+      </div>
+
+      {/* Tabs */}
+      <div className="card">
+        <div className="border-b border-gray-200 dark:border-gray-700">
+          <nav className="flex gap-4 p-4" role="tablist">
+            {[
+              { id: 'profile', label: 'Profile', icon: UserIcon },
+              { id: 'organization', label: 'Organization', icon: BuildingIcon },
+              { id: 'members', label: 'Members', icon: UsersIcon },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                role="tab"
+                aria-selected={activeTab === tab.id}
+                onClick={() => setActiveTab(tab.id as any)}
+                className={`flex items-center gap-2 px-4 py-2 font-medium text-sm border-b-2 transition-colors ${
+                  activeTab === tab.id
+                    ? 'border-primary-500 text-primary-600 dark:text-primary-400'
+                    : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
+                }`}
+              >
+                <tab.icon className="w-4 h-4" />
+                {tab.label}
+              </button>
+            ))}
+          </nav>
+        </div>
+
+        <div className="p-6">
+          {activeTab === 'profile' && <ProfileTab user={user} />}
+          {activeTab === 'organization' && <OrganizationTab organizations={organizations} currentOrgId={user?.organization_id || ''} onSwitch={handleSwitchOrg} loading={loading} />}
+          {activeTab === 'members' && <MembersTab members={members} userId={user?.id || ''} onInvite={() => setShowInviteModal(true)} onUpdate={handleUpdateMember} onDelete={(id) => setShowDeleteMemberConfirm(id)} loading={loading} />}
+        </div>
+      </div>
+
+      {/* Invite Member Modal */}
+      <Modal isOpen={showInviteModal} onClose={() => setShowInviteModal(false)} title="Invite Member">
+        <form onSubmit={handleInvite} className="space-y-4">
+          <div className="form-group">
+            <label htmlFor="email" className="label">Email *</label>
+            <input id="email" type="email" className="input" value={inviteForm.email} onChange={(e: Event) => setInviteForm({ ...inviteForm, email: (e.currentTarget as HTMLInputElement).value })} placeholder="member@example.com" required />
+          </div>
+          <div className="form-group">
+            <label htmlFor="role" className="label">Role *</label>
+            <select id="role" className="input" value={inviteForm.role} onChange={(e: Event) => setInviteForm({ ...inviteForm, role: (e.currentTarget as HTMLSelectElement).value })} required>
+              <option value="admin">Admin</option>
+              <option value="property_manager">Property Manager</option>
+              <option value="accountant">Accountant</option>
+              <option value="staff">Staff</option>
+              <option value="owner">Owner (Read-only)</option>
+            </select>
+          </div>
+          <div className="flex justify-end gap-3 pt-4">
+            <button type="button" onClick={() => setShowInviteModal(false)} className="btn-secondary">Cancel</button>
+            <button type="submit" className="btn-primary">Send Invitation</button>
+          </div>
+        </form>
+      </Modal>
+
+      <ConfirmDialog
+        isOpen={!!showDeleteMemberConfirm}
+        onClose={() => setShowDeleteMemberConfirm(null)}
+        onConfirm={() => handleDeleteMember(showDeleteMemberConfirm!)}
+        title="Remove Member"
+        message="Are you sure you want to remove this member from the organization?"
+        confirmText="Remove"
+        confirmClass="btn-danger"
+      />
+    </div>
+  );
+}
+
+function ProfileTab({ user }: { user: any }) {
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center gap-6 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">
+        <div className="w-20 h-20 rounded-full bg-primary-100 dark:bg-primary-900 flex items-center justify-center">
+          <UserIcon className="w-10 h-10 text-primary-600 dark:text-primary-400" />
+        </div>
+        <div>
+          <h3 className="text-xl font-bold text-gray-900 dark:text-white">{user?.name}</h3>
+          <p className="text-gray-500 dark:text-gray-400">{user?.email}</p>
+          <div className="flex items-center gap-4 mt-2">
+            <span className="px-3 py-1 bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 rounded-full text-sm font-medium">
+              {user?.role}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="card p-6">
+          <h4 className="font-semibold text-gray-900 dark:text-white mb-4">Account Information</h4>
+          <dl className="space-y-3">
+            <div className="flex justify-between">
+              <dt className="text-gray-500 dark:text-gray-400">Name</dt>
+              <dd className="font-medium">{user?.name}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-gray-500 dark:text-gray-400">Email</dt>
+              <dd className="font-medium">{user?.email}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-gray-500 dark:text-gray-400">Role</dt>
+              <dd className="font-medium capitalize">{user?.role}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-gray-500 dark:text-gray-400">Organization</dt>
+              <dd className="font-medium">{user?.organization_id?.slice(0, 8)}...</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div className="card p-6">
+          <h4 className="font-semibold text-gray-900 dark:text-white mb-4">Preferences</h4>
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="font-medium">Dark Mode</p>
+                <p className="text-sm text-gray-500 dark:text-gray-400">System preference (auto)</p>
+              </div>
+              <button className="relative inline-flex h-6 w-11 items-center rounded-full bg-gray-300 dark:bg-gray-600 transition-colors" aria-label="Dark mode toggle">
+                <span className="inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition translate-x-5" />
+              </button>
+            </div>
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="font-medium">Notifications</p>
+                <p className="text-sm text-gray-500 dark:text-gray-400">Email notifications for payments and reminders</p>
+              </div>
+              <button className="relative inline-flex h-6 w-11 items-center rounded-full bg-primary-600 transition-colors" aria-label="Notifications toggle">
+                <span className="inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition translate-x-5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function OrganizationTab({ organizations, currentOrgId, onSwitch, loading }: { organizations: Organization[]; currentOrgId: string; onSwitch: (id: string) => void; loading: boolean }) {
+  if (loading) return <div className="flex justify-center py-12"><LoadingSpinner /></div>;
+
+  return (
+    <div className="space-y-4">
+      {organizations.map((org) => (
+        <div key={org.id} className={`p-4 border rounded-lg ${org.id === currentOrgId ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20' : 'border-gray-200 dark:border-gray-700'}`}>
+          <div className="flex items-center justify-between">
+            <div>
+              <h4 className="font-semibold text-gray-900 dark:text-white">{org.name}</h4>
+              <div className="flex items-center gap-2 mt-1">
+                <span className={`badge ${org.type === 'individual_landlord' ? 'badge-info' : 'badge-warning'}`}>
+                  {org.type === 'individual_landlord' ? 'Individual Landlord' : 'Management Company'}
+                </span>
+                <span className="badge badge-gray">{org.role}</span>
+              </div>
+            </div>
+            {org.id !== currentOrgId && (
+              <button onClick={() => onSwitch(org.id)} className="btn-secondary" disabled={loading}>
+                Switch
+              </button>
+            )}
+            {org.id === currentOrgId && (
+              <span className="px-3 py-1 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 rounded-full text-sm font-medium">Current</span>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function MembersTab({ members, userId, onInvite, onUpdate, onDelete, loading }: { members: Member[]; userId: string; onInvite: () => void; onUpdate: (id: string, data: any) => void; onDelete: (id: string) => void; loading: boolean }) {
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h3 className="font-semibold text-gray-900 dark:text-white">Organization Members</h3>
+        <button onClick={onInvite} className="btn-primary">
+          <PlusIcon className="w-4 h-4 mr-2" /> Invite Member
+        </button>
+      </div>
+
+      {loading ? (
+        <div className="flex justify-center py-12"><LoadingSpinner /></div>
+      ) : (
+        <div className="space-y-3">
+          {members.map((member) => (
+            <div key={member.id} className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                  <div className="w-10 h-10 rounded-full bg-primary-100 dark:bg-primary-900 flex items-center justify-center">
+                    <UserIcon className="w-5 h-5 text-primary-600 dark:text-primary-400" />
+                  </div>
+                  <div>
+                    <p className="font-medium text-gray-900 dark:text-white">{member.name}</p>
+                    <p className="text-sm text-gray-500 dark:text-gray-400">{member.email}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <select
+                    value={member.role}
+                    onChange={(e: Event) => onUpdate(member.id, { role: (e.currentTarget as HTMLSelectElement).value })}
+                    className="input w-auto text-sm py-1.5"
+                    disabled={loading || member.user_id === userId}
+                  >
+                    <option value="admin">Admin</option>
+                    <option value="property_manager">Property Manager</option>
+                    <option value="accountant">Accountant</option>
+                    <option value="staff">Staff</option>
+                    <option value="owner">Owner</option>
+                  </select>
+                  <select
+                    value={member.status}
+                    onChange={(e: Event) => onUpdate(member.id, { status: (e.currentTarget as HTMLSelectElement).value })}
+                    className="input w-auto text-sm py-1.5"
+                    disabled={loading || member.user_id === userId}
+                  >
+                    <option value="active">Active</option>
+                    <option value="invited">Invited</option>
+                    <option value="suspended">Suspended</option>
+                  </select>
+                  {member.user_id !== userId && (
+                    <button onClick={() => onDelete(member.id)} className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-800 text-red-500" aria-label="Remove member" title="Remove">
+                      <TrashIcon className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))}
+          {members.length === 0 && (
+            <p className="text-center text-gray-500 dark:text-gray-400 py-8">No members yet. Invite your first member.</p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Icons
+function UserIcon({ className }: { className?: string }) {
+  return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>;
+}
+
+function BuildingIcon({ className }: { className?: string }) {
+  return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>;
+}
+
+function UsersIcon({ className }: { className?: string }) {
+  return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>;
+}
+
+function PlusIcon({ className }: { className?: string }) {
+  return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>;
+}
+
+function TrashIcon({ className }: { className?: string }) {
+  return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>;
+}
