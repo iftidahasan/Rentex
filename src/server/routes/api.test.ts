@@ -4,7 +4,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { closeDatabase, runMigrations } from '../db/database.js';
-import { createApp } from '../index.js';
+import { createApp, resolveCookieSecret } from '../index.js';
 
 const TEST_DB_PATH = path.join(os.tmpdir(), `rentex-api-test-${process.pid}-${Date.now()}.db`);
 
@@ -279,5 +279,29 @@ describe('HTTP API End-to-End Integration', () => {
       payload: { language: 'en', messageText: 'Please pay' },
     });
     expect(remAfterPaid.statusCode).toBe(400);
+  });
+
+  it('requires COOKIE_SECRET in production and keeps fallback in non-production', () => {
+    const prevEnv = process.env.NODE_ENV;
+    const prevSecret = process.env.COOKIE_SECRET;
+    try {
+      process.env.NODE_ENV = 'production';
+      delete process.env.COOKIE_SECRET;
+      expect(() => resolveCookieSecret()).toThrow(/COOKIE_SECRET/);
+
+      process.env.COOKIE_SECRET = 'prod-secret-value';
+      expect(resolveCookieSecret()).toBe('prod-secret-value');
+
+      process.env.NODE_ENV = 'development';
+      delete process.env.COOKIE_SECRET;
+      expect(resolveCookieSecret()).toBe('rentex-cookie-secret-change-in-production');
+    } finally {
+      process.env.NODE_ENV = prevEnv;
+      if (prevSecret === undefined) {
+        delete process.env.COOKIE_SECRET;
+      } else {
+        process.env.COOKIE_SECRET = prevSecret;
+      }
+    }
   });
 });

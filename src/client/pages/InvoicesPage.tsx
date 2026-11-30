@@ -347,7 +347,7 @@ export function InvoicesPage() {
               <div><span className="text-gray-500 dark:text-gray-400">Due Date:</span> {formatDate(detailData.invoice.due_date)}</div>
             </div>
 
-            <div className="grid grid-cols-3 gap-3 text-center">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center">
               <div className="p-3 rounded-lg border border-gray-200 dark:border-gray-700">
                 <p className="text-xs text-gray-500 dark:text-gray-400">Total Billed</p>
                 <p className="text-base font-bold money mt-1">{formatCurrency(detailData.invoice.total_paisa)}</p>

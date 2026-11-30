@@ -192,23 +192,23 @@ export function DashboardPage() {
             Live database figures in BDT · Asia/Dhaka business dates
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2">
-            <label htmlFor="dashStartDate" className="text-sm text-gray-500 dark:text-gray-400">From</label>
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-3 w-full sm:w-auto">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 min-w-0">
+            <label htmlFor="dashStartDate" className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">From</label>
             <input
               id="dashStartDate"
               type="date"
-              className="input w-auto"
+              className="input w-full sm:w-auto text-sm"
               value={dateRange.startDate}
               onChange={(e: Event) => setDateRange((prev) => ({ ...prev, startDate: (e.currentTarget as HTMLInputElement).value }))}
             />
           </div>
-          <div className="flex items-center gap-2">
-            <label htmlFor="dashEndDate" className="text-sm text-gray-500 dark:text-gray-400">To</label>
+          <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 min-w-0">
+            <label htmlFor="dashEndDate" className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">To</label>
             <input
               id="dashEndDate"
               type="date"
-              className="input w-auto"
+              className="input w-full sm:w-auto text-sm"
               value={dateRange.endDate}
               onChange={(e: Event) => setDateRange((prev) => ({ ...prev, endDate: (e.currentTarget as HTMLInputElement).value }))}
             />
@@ -236,7 +236,7 @@ export function DashboardPage() {
 
       {/* Monthly Collection Chart + Property Occupancy Snapshot */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="card lg:col-span-2 p-6">
+        <div className="card lg:col-span-2 p-4 sm:p-6 overflow-hidden">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
             <div>
               <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Monthly Billed vs Collected</h2>
@@ -251,25 +251,25 @@ export function DashboardPage() {
               </span>
             </div>
           </div>
-          <div className="h-52 flex items-end gap-2 sm:gap-3 pt-4 border-b border-gray-200 dark:border-gray-700 pb-2">
+          <div className="h-52 flex items-end gap-1 sm:gap-3 pt-4 border-b border-gray-200 dark:border-gray-700 pb-2">
             {monthlyTrend.map((m) => {
               const billedPct = Math.round((m.billed / maxTrendValue) * 100);
               const collectedPct = Math.round((m.collected / maxTrendValue) * 100);
               return (
-                <div key={m.month} className="flex-1 flex flex-col items-center h-full justify-end group">
+                <div key={m.month} className="flex-1 min-w-0 flex flex-col items-center h-full justify-end group">
                   <div className="w-full flex items-end justify-center gap-0.5 sm:gap-1 h-40">
                     <div
-                      className="w-2.5 sm:w-3.5 bg-primary-500/80 dark:bg-primary-400/80 rounded-t transition-all"
+                      className="w-2 sm:w-3.5 bg-primary-500/80 dark:bg-primary-400/80 rounded-t transition-all"
                       style={{ height: `${m.billed > 0 ? Math.max(billedPct, 6) : 2}%` }}
                       title={`${m.label} Billed: ${formatCompactCurrency(m.billed)}`}
                     />
                     <div
-                      className="w-2.5 sm:w-3.5 bg-emerald-500 dark:bg-emerald-400 rounded-t transition-all"
+                      className="w-2 sm:w-3.5 bg-emerald-500 dark:bg-emerald-400 rounded-t transition-all"
                       style={{ height: `${m.collected > 0 ? Math.max(collectedPct, 6) : 2}%` }}
                       title={`${m.label} Collected: ${formatCompactCurrency(m.collected)}`}
                     />
                   </div>
-                  <span className="text-[11px] text-gray-500 dark:text-gray-400 mt-1.5">{m.label}</span>
+                  <span className="text-[10px] sm:text-[11px] text-gray-500 dark:text-gray-400 mt-1.5 truncate max-w-full">{m.label}</span>
                 </div>
               );
             })}

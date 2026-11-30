@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { route } from 'preact-router';
 import { useAuth } from '../hooks/useAuth';
 import { showToast } from '../components/Toaster';
 // Use regular <a> tag for navigation
@@ -27,6 +28,9 @@ export function LoginPage() {
     try {
       await login(email, password);
       showToast({ type: 'success', title: 'Welcome back!' });
+      if (window.location.pathname === '/login' || window.location.pathname === '/register') {
+        route('/', true);
+      }
     } catch (error: any) {
       showToast({ type: 'error', title: 'Login failed', message: error.message });
     } finally {
@@ -109,23 +113,25 @@ export function LoginPage() {
             </a>
           </p>
 
-          <div className="mt-6 p-4 bg-gray-50 dark:bg-gray-700/60 border border-gray-200 dark:border-gray-600 rounded-lg text-sm text-gray-600 dark:text-gray-300 flex items-center justify-between gap-3">
-            <div>
-              <p className="font-medium mb-0.5">Demo credentials</p>
-              <p className="text-xs">demo@rentex.app · demo123</p>
+          {import.meta.env.VITE_DEMO_MODE === 'true' && (
+            <div className="mt-6 p-4 bg-gray-50 dark:bg-gray-700/60 border border-gray-200 dark:border-gray-600 rounded-lg text-sm text-gray-600 dark:text-gray-300 flex items-center justify-between gap-3">
+              <div>
+                <p className="font-medium mb-0.5">Demo credentials</p>
+                <p className="text-xs">demo@rentex.app · demo123</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setEmail('demo@rentex.app');
+                  setPassword('demo123');
+                  setErrors({});
+                }}
+                className="btn-secondary text-xs py-1.5 px-3 flex-shrink-0"
+              >
+                Fill Demo
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setEmail('demo@rentex.app');
-                setPassword('demo123');
-                setErrors({});
-              }}
-              className="btn-secondary text-xs py-1.5 px-3 flex-shrink-0"
-            >
-              Fill Demo
-            </button>
-          </div>
+          )}
         </div>
       </div>
     </div>

@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { route } from 'preact-router';
 import { useAuth } from '../hooks/useAuth';
 import { showToast } from '../components/Toaster';
 // Use regular <a> tag for navigation
@@ -45,6 +46,7 @@ export function RegisterPage() {
         organizationType: formData.organizationType,
       });
       showToast({ type: 'success', title: 'Account created!', message: 'Welcome to RenTEX' });
+      route('/', true);
     } catch (error: any) {
       showToast({ type: 'error', title: 'Registration failed', message: error.message });
     } finally {

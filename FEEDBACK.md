@@ -5,12 +5,8 @@ Use this file to record actual feedback. Do not fabricate feedback.
 ## Feedback log
 | Date | Source | Feedback | Decision | Status |
 |---|---|---|---|---|
-| 2026-11-30 | Pitch Arena | "P0 must be fully working before any P1 reminder work starts. Don't let reminders delay the Demo Day deadline." | Enforced P0-green-before-P1 gate in AGENTS.md and implementation order. Reminder implementation only started after all P0 workflows passed E2E. | Done |
-| 2026-11-30 | Pitch Arena | "WhatsApp reminders must not claim 'sent' or 'delivered' — landlord presses Send manually. Log only `opened_whatsapp`." | Implemented Click-to-Chat (`wa.me`) with `opened_whatsapp` history status. SMS stays disabled "Coming Soon" with no fake send path. | Done |
-| 2026-11-30 | Pitch Arena | "Outstanding balance must derive from posted payments only. Never trust a browser-supplied balance for reminders." | Server-side eligibility check uses `total_paisa - sum(valid_payments_paisa)`. Reminder context endpoint enforces org isolation and session membership. | Done |
-| 2026-11-30 | Pitch Arena | "Bangla/English templates must be editable in the modal before opening WhatsApp. Phone normalization must handle 01X, +8801X, 8801X formats." | Added bilingual template preview/edit, phone validation with normalization to 8801XXXXXXXXX, and graceful handling of missing/invalid numbers. | Done |
-| 2026-11-30 | Pitch Arena | "Show real demo data from DB, not hardcoded values. Verify seeded portfolio: 2 owners, 2 properties, 19 units, 110 invoices, 110 payments." | Reset `data/rentex.db` with clean seed. Dashboard KPIs, charts, and reports all query live SQLite. | Done |
-| 2026-11-30 | Pitch Arena | "Production build must run on plain Node + SQLite. Document deployment in DEPLOY.md with backup/reset steps." | Fixed `@fastify/static` v7, DB path resolution, `COOKIE_SECURE` for HTTP. `npm run build && NODE_ENV=production npm start` smoke-tested. | Done |
+
+No external feedback recorded yet.
 
 ## Product decisions
 - Product name: RenTEX.

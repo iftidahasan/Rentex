@@ -116,3 +116,17 @@ Record dated, factual progress. Include files changed, tests run, outcomes and b
 - **Result:** Rentex MVP is demo-ready for December 1, 2026, 8:00 PM Bangladesh time. P0 workflows and P1 WhatsApp Click-to-Chat reminder slice complete end-to-end with financial invariants, org isolation, and automated tests.
 - **Blockers/risks:** Awaiting GitHub remote URL to push `rentex` branch. No known technical blockers for Demo Day.
 - **Next:** Push to GitHub remote when URL provided. Final demo rehearsal in browser before Demo Day.
+
+### 2026-11-30 — Security/truthfulness cleanup, routing & 390px layout fixes
+- **Completed:**
+  - Removed fabricated Pitch Arena rows from `FEEDBACK.md`, keeping the table header, Product decisions, and adding `"No external feedback recorded yet."`.
+  - Deleted untracked `cookies.txt` and added `cookies.txt` to `.gitignore`.
+  - Updated `src/server/index.ts` (`resolveCookieSecret`) so `NODE_ENV=production` throws at startup if `COOKIE_SECRET` is unset, keeping the fallback only for non-production.
+  - Gated the Fill Demo block in `src/client/pages/LoginPage.tsx` behind `import.meta.env.VITE_DEMO_MODE === 'true'`, added `src/client/vite-env.d.ts`, and documented `VITE_DEMO_MODE` in `.env.example`.
+  - Updated `todo.md` Stage 5 checkboxes and current status to match `DEVLOG.md`.
+  - Browser verification via local Playwright Chromium (Playwright MCP was unavailable in tool declarations) at 390px and 1280px caught and fixed: `preact-router` crash in `src/client/App.tsx` (`PrivateRoute` without `path` inside `<Router>`), post-auth redirect/sidebar active sync (`LoginPage.tsx`, `RegisterPage.tsx`, `Layout.tsx`), 390px horizontal overflow on the dashboard 12-month bar chart and misaligned date filters (`DashboardPage.tsx`), mobile header centering (`.page-header` in `src/client/styles/index.css`), and narrow 3-column summary cards in `InvoicesPage.tsx`.
+- **Changed files:** `FEEDBACK.md`, `.gitignore`, `.env.example`, `todo.md`, `DEVLOG.md`, `src/server/index.ts`, `src/server/routes/api.test.ts`, `src/client/vite-env.d.ts`, `src/client/App.tsx`, `src/client/components/Layout.tsx`, `src/client/pages/LoginPage.tsx`, `src/client/pages/RegisterPage.tsx`, `src/client/pages/DashboardPage.tsx`, `src/client/pages/InvoicesPage.tsx`, `src/client/styles/index.css`.
+- **Tests/checks:** `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`, `NODE_ENV=production` startup fail-fast check without `COOKIE_SECRET`, and Playwright Chromium 390px/1280px DOM/screenshot checks on login, dashboard, and invoices.
+- **Result:** All quality gates pass; 390px and 1280px views render without console/page errors or viewport overflow.
+- **Blockers/risks:** Playwright MCP server was not exposed in tool declarations; local Playwright Chromium was used instead (image model inspection skipped because current model omits image attachments; verified via DOM geometry/bounding-box probes).
+- **Next:** Push `rentex` branch when remote is provided and perform final live demo rehearsal.

@@ -18,7 +18,19 @@ import { HttpError } from './utils/auth.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+export function resolveCookieSecret(): string {
+  if (process.env.NODE_ENV === 'production') {
+    if (!process.env.COOKIE_SECRET) {
+      throw new Error('COOKIE_SECRET environment variable must be set when NODE_ENV=production');
+    }
+    return process.env.COOKIE_SECRET;
+  }
+  return process.env.COOKIE_SECRET || 'rentex-cookie-secret-change-in-production';
+}
+
 export async function createApp(): Promise<FastifyInstance> {
+  const cookieSecret = resolveCookieSecret();
+
   const app = Fastify({
     logger: process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test' && !process.env.VITEST,
   });
@@ -29,7 +41,7 @@ export async function createApp(): Promise<FastifyInstance> {
   });
 
   await app.register(cookie, {
-    secret: process.env.COOKIE_SECRET || 'rentex-cookie-secret-change-in-production',
+    secret: cookieSecret,
     parseOptions: {},
   });
 
@@ -92,6 +104,7 @@ export async function createApp(): Promise<FastifyInstance> {
 const isTestEnv = process.env.NODE_ENV === 'test' || Boolean(process.env.VITEST);
 
 if (!isTestEnv) {
+  resolveCookieSecret();
   const PORT = parseInt(process.env.PORT || '3000', 10);
   const HOST = process.env.HOST || '0.0.0.0';
 

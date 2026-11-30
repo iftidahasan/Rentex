@@ -16,9 +16,8 @@ import { SettingsPage } from './pages/SettingsPage';
 import { Layout } from './components/Layout';
 import { LoadingSpinner } from './components/LoadingSpinner';
 import { ToastProvider } from './components/Toaster';
-import type { ComponentChildren } from 'preact';
 
-function PrivateRoute({ children }: { children: ComponentChildren }) {
+function AppRoutes() {
   const { user, loading } = useAuth();
 
   if (loading) {
@@ -26,38 +25,31 @@ function PrivateRoute({ children }: { children: ComponentChildren }) {
   }
 
   if (!user) {
-    return <Router><LoginPage path="/login" /></Router>;
-  }
-
-  return <>{children}</>;
-}
-
-function AppRoutes() {
-  const { loading } = useAuth();
-
-  if (loading) {
-    return <LoadingSpinner />;
+    return (
+      <Router>
+        <LoginPage path="/login" />
+        <RegisterPage path="/register" />
+        <LoginPage default />
+      </Router>
+    );
   }
 
   return (
-    <Router>
-      <LoginPage path="/login" />
-      <RegisterPage path="/register" />
-      <PrivateRoute>
-        <Layout>
-          <DashboardPage path="/" />
-          <PropertiesPage path="/properties" />
-          <UnitsPage path="/units" />
-          <TenantsPage path="/tenants" />
-          <AgreementsPage path="/agreements" />
-          <InvoicesPage path="/invoices" />
-          <PaymentsPage path="/payments" />
-          <ExpensesPage path="/expenses" />
-          <ReportsPage path="/reports" />
-          <SettingsPage path="/settings" />
-        </Layout>
-      </PrivateRoute>
-    </Router>
+    <Layout>
+      <Router>
+        <DashboardPage path="/" />
+        <PropertiesPage path="/properties" />
+        <UnitsPage path="/units" />
+        <TenantsPage path="/tenants" />
+        <AgreementsPage path="/agreements" />
+        <InvoicesPage path="/invoices" />
+        <PaymentsPage path="/payments" />
+        <ExpensesPage path="/expenses" />
+        <ReportsPage path="/reports" />
+        <SettingsPage path="/settings" />
+        <DashboardPage default />
+      </Router>
+    </Layout>
   );
 }
 

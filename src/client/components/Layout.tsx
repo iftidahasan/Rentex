@@ -118,7 +118,10 @@ export function Layout({ children }: { children: ComponentChildren }) {
                   key={item.name}
                   href={item.path}
                   className={`sidebar-link ${isActive ? 'sidebar-link-active' : ''}`}
-                  onClick={() => setSidebarOpen(false)}
+                  onClick={() => {
+                    setCurrentPath(item.path);
+                    setSidebarOpen(false);
+                  }}
                 >
                   <item.icon className="w-5 h-5 mr-3 flex-shrink-0" aria-hidden="true" />
                   {item.name}
