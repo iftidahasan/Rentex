@@ -27,7 +27,7 @@ No external feedback recorded yet.
 
 ## Open questions
 - Confirm final visual identity and logo.
-- Confirm existing repository stack and deployment target after inspection.
+- Confirm public production deployment target (stack confirmed as Fastify 4 + Preact + SQLite; runtime target still to be finalized).
 - Confirm whether tenant/owner portal access is included in the first release (default: no separate portal in P0).
 - Confirm final Bangla reminder template wording with landlord users.
 - Confirm whether reminder history is visible to every role that can view invoices or restricted to admins, property managers and accountants.

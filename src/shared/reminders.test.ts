@@ -78,4 +78,21 @@ describe('buildWhatsAppUrl', () => {
     const url = buildWhatsAppUrl('8801712345678', 'প্রিয় احمد');
     expect(url).toContain('%E0%A6%AA');
   });
+
+  it('builds valid wa.me URL for full Bangla reminder message matching server contract', () => {
+    const msg = buildReminderMessage({
+      lang: 'bn',
+      tenantName: 'Ahmed Ali',
+      propertyName: 'Gulshan Heights',
+      buildingName: 'Block A',
+      unitNumber: 'G01',
+      billingPeriodStart: '2026-11-01',
+      outstandingPaisa: 500000,
+      dueDate: '2026-11-05',
+      organizationName: 'Demo Landlord Properties',
+    });
+    const url = buildWhatsAppUrl('8801712345678', msg.trim());
+    expect(url.startsWith('https://wa.me/8801712345678?text=')).toBe(true);
+    expect(decodeURIComponent(url.split('text=')[1])).toBe(msg);
+  });
 });

@@ -279,6 +279,62 @@ describe('HTTP API End-to-End Integration', () => {
       payload: { language: 'en', messageText: 'Please pay' },
     });
     expect(remAfterPaid.statusCode).toBe(400);
+
+    // WF-1 regression: December 2026 invoice generated on Dec 1 (endDate=2026-12-01)
+    // must still appear in Dashboard & all reports (period overlaps [startDate, endDate])
+    const decGen = await app.inject({
+      method: 'POST',
+      url: '/api/invoices/generate',
+      headers: { cookie: org1Cookie },
+      payload: {
+        billingPeriodStart: '2026-12-01',
+        billingPeriodEnd: '2026-12-31',
+        agreementIds: [agreementId],
+      },
+    });
+    expect(decGen.statusCode).toBe(200);
+    expect(decGen.json().data.created.length).toBe(1);
+
+    const dashDec1 = await app.inject({
+      method: 'GET',
+      url: '/api/dashboard/metrics?startDate=2026-11-01&endDate=2026-12-01',
+      headers: { cookie: org1Cookie },
+    });
+    expect(dashDec1.statusCode).toBe(200);
+    expect(dashDec1.json().data.metrics.rentBilled).toBe(3000000);
+
+    const propDec1 = await app.inject({
+      method: 'GET',
+      url: '/api/reports/property?startDate=2026-11-01&endDate=2026-12-01',
+      headers: { cookie: org1Cookie },
+    });
+    expect(propDec1.statusCode).toBe(200);
+    expect(propDec1.json().data.totals.rentBilled).toBe(3000000);
+
+    const tenantDec1 = await app.inject({
+      method: 'GET',
+      url: '/api/reports/tenant?startDate=2026-11-01&endDate=2026-12-01',
+      headers: { cookie: org1Cookie },
+    });
+    expect(tenantDec1.statusCode).toBe(200);
+    expect(tenantDec1.json().data.totals.rentBilled).toBe(3000000);
+
+    const ownerDec1 = await app.inject({
+      method: 'GET',
+      url: `/api/reports/owner-statement?ownerId=${ownerId}&startDate=2026-11-01&endDate=2026-12-01`,
+      headers: { cookie: org1Cookie },
+    });
+    expect(ownerDec1.statusCode).toBe(200);
+    expect(ownerDec1.json().data.summary.rentBilled).toBe(3000000);
+
+    // Out-of-range period (Oct 2026) excludes Nov & Dec invoices
+    const dashOct = await app.inject({
+      method: 'GET',
+      url: '/api/dashboard/metrics?startDate=2026-10-01&endDate=2026-10-31',
+      headers: { cookie: org1Cookie },
+    });
+    expect(dashOct.statusCode).toBe(200);
+    expect(dashOct.json().data.metrics.rentBilled).toBe(0);
   });
 
   it('requires COOKIE_SECRET in production and keeps fallback in non-production', () => {

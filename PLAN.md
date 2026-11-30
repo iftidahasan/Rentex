@@ -1,5 +1,21 @@
 # RenTEX — Product & Delivery Plan
 
+## Spark2Ship Level 1 — 6 Official Answers
+
+1. **Problem:** Multi-property landlords and property management companies in Bangladesh lose track of partial cash/bKash rent payments, outstanding balances, and owner revenue shares across scattered notebooks and chats. No local tool unifies portfolio hierarchy, reconciled BDT ledger, and honest WhatsApp reminders.
+
+2. **Target User:** (a) Individual landlords with 2–20 properties across Dhaka/Chattogram, and (b) Property management companies managing 5–50 properties for multiple owners who need transparent owner statements.
+
+3. **Solution:** RenTEX is a single-process Node + SQLite web app (multi-org, Bangladesh-first) that models Owners → Properties → Buildings → Floors → Units → Tenants → Agreements → Invoices → Payments → Expenses. It generates monthly BDT rent invoices, records idempotent partial/full payments, derives outstanding balances from real DB data, and provides property/tenant/monthly/owner reports with CSV export. P1 adds honest bilingual WhatsApp Click-to-Chat reminders (`opened_whatsapp` only, SMS "Coming Soon").
+
+4. **Competitive Gap / What Exists Today:** Generic ERPs (Odoo, Zoho) are overkill, not Bangladesh-localized (no BDT paisa math, no Asia/Dhaka dates, no bKash/Nagad methods, no Bangla templates). Local SaaS tools lack multi-org isolation, owner statements, or honest WhatsApp UX. Spreadsheets have no audit trail, idempotency, or reconciled balances. RenTEX fills this with verified financial invariants, audit-backed code, and honest messaging.
+
+5. **Deployment Cost:** $0–$2/month. Runs as a single Fastify process on any low-cost VPS (Fly.io 256MB + 1GB volume ≈ $2/mo) or localhost via Cloudflare Quick Tunnel ($0, 5 min). SQLite + WAL needs no separate DB server. `DEPLOY.md` documents the exact commands.
+
+6. **Sales Pricing & GTM (BDT SaaS):** Tiered monthly subscription — ৳1,500/mo (≤10 units, 1 admin), ৳3,000/mo (≤50 units, 3 team seats), ৳4,500/mo (unlimited units, 5 seats, priority support). Target: 50 landlords + 10 PMCs in Year 1 via direct outreach, property associations, and referrals. Phase 3 unlocks automated WhatsApp/SMS API & online payments for upsell.
+
+---
+
 ## Goal
 Deliver a working web-based property and rental management MVP by **December 1, 2026, 8:00 PM Bangladesh time**.
 
@@ -67,26 +83,29 @@ An individual landlord can be represented as an organization with themselves as 
 - AI analytics.
 
 ## Delivery sequence
-### Stage 0 — Repository assessment
+### Stage 0 — Repository assessment *(Complete)*
 Inspect the codebase, identify reusable infrastructure, create `rentex` branch, document stack and risks.
 
-### Stage 1 — Foundation
+### Stage 1 — Foundation *(Complete)*
 Branding, authentication, organization setup, schema, migrations, authorization and app shell.
 
-### Stage 2 — Property operations
+### Stage 2 — Property operations *(Complete)*
 Owners, properties, buildings, floors, units, tenants and agreements.
 
-### Stage 3 — Rental operations
+### Stage 3 — Rental operations *(Complete)*
 Rent invoice generation, payments, partial payments, dues and expenses.
 
-### Stage 4 — Dashboard and reports
-Real metrics, charts, filters, owner/property reports and export if time permits.
+### Stage 4 — Dashboard and reports *(Complete)*
+Real metrics, charts, filters, owner/property reports and export.
 
-### Stage 4.5 — Rent reminders (P1, only if P0 is green)
+### Stage 4.5 — Rent reminders (P1, only if P0 is green) *(Implemented — pending full audit verification)*
 WhatsApp Click-to-Chat action, Bangladesh phone normalization, bilingual editable templates, reminder history, SMS "Coming Soon" UI and reminder acceptance tests. This stage must not start while a P0 workflow is broken and must not block Stage 5.
 
-### Stage 5 — QA and demo
-End-to-end tests, responsive checks, seed/demo data, deployment and rehearsal. If P1 reminders shipped, include the reminder acceptance tests and mobile/desktop WhatsApp link checks.
+### Stage 5 — Competition Audit, QA & Demo Readiness *(In Progress — see `AUDIT/ROADMAP.md`)*
+Execute the structured, token-efficient six-phase Spark2Ship competition audit (`AUDIT/PHASE-0.md` through `AUDIT/FINAL-ROADMAP.md`) covering UI/UX differentiation, critical workflow & financial verification, security/deployment checks, and Spark2Ship rubric optimization (100 XP) before final fixes, rehearsal, and live deployment.
+
+### Stage 6 — Post-Audit Polish & Live Demo
+Apply only prioritized P0/P1 roadmap fixes approved from `AUDIT/FINAL-ROADMAP.md`, re-run end-to-end acceptance tests (`docs/ACCEPTANCE_TESTS.md`), verify seed/demo dataset, capture genuine external feedback in `FEEDBACK.md`, and complete Demo Day rehearsal.
 
 ## Definition of done
 The end-to-end demo workflow in `docs/ACCEPTANCE_TESTS.md` passes. Core data persists after reload. Financial totals reconcile. Organization data is isolated. Required documentation is present. A working demo environment is available.

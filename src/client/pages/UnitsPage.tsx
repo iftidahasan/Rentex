@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'preact/hooks';
 import { unitApi, floorApi, buildingApi, propertyApi } from '../utils/api';
-import { formatCurrency } from '../../shared/utils';
+import { formatCurrency, takaInputToPaisa } from '../../shared/utils';
 import { LoadingSpinner } from '../components/LoadingSpinner';
 import { showToast } from '../components/Toaster';
 import { Modal } from '../components/Modal';
@@ -323,11 +323,11 @@ export function UnitsPage() {
           <div className="form-row">
             <div className="form-group">
               <label htmlFor="monthlyRentPaisa" className="label">Monthly Rent (৳) *</label>
-              <input id="monthlyRentPaisa" type="number" className="input" value={unitForm.monthlyRentPaisa / 100} onChange={(e: Event) => setUnitForm({ ...unitForm, monthlyRentPaisa: Math.round((parseFloat((e.currentTarget as HTMLInputElement).value) || 0) * 100) })} placeholder="25000" required min="0" step="100" />
+              <input id="monthlyRentPaisa" type="number" className="input" value={unitForm.monthlyRentPaisa / 100} onChange={(e: Event) => setUnitForm({ ...unitForm, monthlyRentPaisa: takaInputToPaisa((e.currentTarget as HTMLInputElement).value) })} placeholder="25000" required min="0" step="1" />
             </div>
             <div className="form-group">
               <label htmlFor="securityDepositPaisa" className="label">Security Deposit (৳)</label>
-              <input id="securityDepositPaisa" type="number" className="input" value={unitForm.securityDepositPaisa / 100} onChange={(e: Event) => setUnitForm({ ...unitForm, securityDepositPaisa: Math.round((parseFloat((e.currentTarget as HTMLInputElement).value) || 0) * 100) })} placeholder="50000" min="0" step="100" />
+              <input id="securityDepositPaisa" type="number" className="input" value={unitForm.securityDepositPaisa / 100} onChange={(e: Event) => setUnitForm({ ...unitForm, securityDepositPaisa: takaInputToPaisa((e.currentTarget as HTMLInputElement).value) })} placeholder="50000" min="0" step="1" />
             </div>
           </div>
           <div className="flex justify-end gap-3 pt-4">

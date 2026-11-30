@@ -8,6 +8,7 @@ import {
   getMonthStart,
   getMonthEnd,
 } from '../../shared/utils';
+import { buildWhatsAppUrl } from '../../shared/reminders';
 import { LoadingSpinner } from '../components/LoadingSpinner';
 import { showToast } from '../components/Toaster';
 import { Modal } from '../components/Modal';
@@ -68,6 +69,7 @@ export function InvoicesPage() {
   const [reminderLoading, setReminderLoading] = useState(false);
   const [reminderForm, setReminderForm] = useState({ language: 'en' as 'en' | 'bn', messageText: '' });
   const [sendingReminder, setSendingReminder] = useState(false);
+  const [blockedWhatsappUrl, setBlockedWhatsappUrl] = useState<string | null>(null);
 
   const loadData = async () => {
     try {
@@ -171,6 +173,7 @@ export function InvoicesPage() {
 
   const openReminderModal = async (invoice: Invoice) => {
     setReminderInvoice(invoice);
+    setBlockedWhatsappUrl(null);
     setReminderLoading(true);
     try {
       const res = await reminderApi.getContext(invoice.id);
@@ -191,35 +194,58 @@ export function InvoicesPage() {
 
   const handleLanguageChange = (lang: 'en' | 'bn') => {
     if (!reminderContext?.templates) return;
+    setBlockedWhatsappUrl(null);
     setReminderForm({
       language: lang,
       messageText: reminderContext.templates[lang] || reminderForm.messageText,
     });
   };
 
-  const handleSendReminder = async () => {
-    if (!reminderInvoice || !reminderContext) return;
+  const recordWhatsAppOpen = async (messageText: string) => {
+    if (!reminderInvoice) return;
     setSendingReminder(true);
     try {
-      const res = await reminderApi.sendWhatsApp(reminderInvoice.id, reminderForm);
+      const res = await reminderApi.sendWhatsApp(reminderInvoice.id, {
+        language: reminderForm.language,
+        messageText,
+      });
       if (res.success) {
-        const popup = window.open(res.data.whatsappUrl, '_blank', 'noopener,noreferrer');
-        if (!popup) {
-          showToast({
-            type: 'warning',
-            title: 'Popup blocked',
-            message: 'Allow popups for this site or open WhatsApp manually from your browser.',
-          });
-        } else {
-          showToast({ type: 'success', title: 'WhatsApp opened', message: 'Click "Send" in WhatsApp to deliver the reminder' });
-        }
+        showToast({
+          type: 'success',
+          title: 'WhatsApp opened',
+          message: 'Press "Send" in WhatsApp to deliver the reminder.',
+        });
+        setBlockedWhatsappUrl(null);
         setShowReminderModal(false);
       }
     } catch (error: any) {
-      showToast({ type: 'error', title: 'Failed to send reminder', message: error.message });
+      showToast({ type: 'error', title: 'Failed to log reminder', message: error.message });
     } finally {
       setSendingReminder(false);
     }
+  };
+
+  const handleSendReminder = async () => {
+    if (!reminderInvoice || !reminderContext?.phone?.valid || !reminderContext?.phone?.normalized) return;
+    const trimmedMessage = reminderForm.messageText.trim();
+    if (!trimmedMessage) {
+      showToast({ type: 'warning', title: 'Empty message', message: 'Please enter a reminder message.' });
+      return;
+    }
+
+    const whatsappUrl = buildWhatsAppUrl(reminderContext.phone.normalized, trimmedMessage);
+    const popup = window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+    if (!popup) {
+      setBlockedWhatsappUrl(whatsappUrl);
+      showToast({
+        type: 'warning',
+        title: 'Popup blocked',
+        message: 'WhatsApp did not open, so no reminder was logged. Use the direct link below.',
+      });
+      return;
+    }
+
+    await recordWhatsAppOpen(trimmedMessage);
   };
 
   const canRemind = (invoice: Invoice) => {
@@ -545,10 +571,29 @@ export function InvoicesPage() {
                 className="input font-mono text-sm"
                 rows={8}
                 value={reminderForm.messageText}
-                onChange={(e: Event) => setReminderForm({ ...reminderForm, messageText: (e.currentTarget as HTMLTextAreaElement).value })}
+                onChange={(e: Event) => {
+                  setBlockedWhatsappUrl(null);
+                  setReminderForm({ ...reminderForm, messageText: (e.currentTarget as HTMLTextAreaElement).value });
+                }}
                 placeholder="Edit reminder message..."
               />
             </div>
+
+            {blockedWhatsappUrl && (
+              <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-sm space-y-2">
+                <p className="font-medium text-amber-800 dark:text-amber-300">
+                  Browser blocked the popup. No reminder has been logged yet.
+                </p>
+                <a
+                  href={blockedWhatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center px-3 py-1.5 rounded-lg bg-green-600 hover:bg-green-700 text-white text-xs font-medium"
+                >
+                  Open WhatsApp Directly
+                </a>
+              </div>
+            )}
 
             <div className="p-3 bg-gray-100 dark:bg-gray-800 rounded-lg border border-dashed border-gray-300 dark:border-gray-600">
               <div className="flex items-center justify-between text-sm text-gray-600 dark:text-gray-400">
@@ -581,9 +626,9 @@ export function InvoicesPage() {
                 type="button"
                 onClick={handleSendReminder}
                 className="btn-primary bg-green-600 hover:bg-green-700"
-                disabled={sendingReminder || !reminderContext.phone.valid}
+                disabled={sendingReminder || !reminderContext.phone.valid || !reminderForm.messageText.trim()}
               >
-                {sendingReminder ? 'Opening WhatsApp...' : 'Open WhatsApp & Send'}
+                {sendingReminder ? 'Logging WhatsApp...' : 'Open WhatsApp'}
               </button>
             </div>
           </div>

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'preact/hooks';
 import { agreementApi, unitApi, tenantApi } from '../utils/api';
-import { formatCurrency, formatDate } from '../../shared/utils';
+import { formatCurrency, formatDate, getCurrentDateInDhaka, takaInputToPaisa } from '../../shared/utils';
 import { LoadingSpinner } from '../components/LoadingSpinner';
 import { showToast } from '../components/Toaster';
 import { Modal } from '../components/Modal';
@@ -87,7 +87,7 @@ export function AgreementsPage() {
 
   const openCreateModal = () => {
     setEditingAgreement(null);
-    const today = new Date().toISOString().split('T')[0];
+    const today = getCurrentDateInDhaka();
     setAgreementForm({
       unitId: vacantUnits[0]?.id || '',
       tenantId: tenants[0]?.id || '',
@@ -279,30 +279,31 @@ export function AgreementsPage() {
               <label htmlFor="unitId" className="label">Unit *</label>
               <select id="unitId" className="input" value={agreementForm.unitId} onChange={(e: Event) => {
                 const value = (e.currentTarget as HTMLSelectElement).value;
-                setAgreementForm({ ...agreementForm, unitId: value });
                 const unit = vacantUnits.find(u => u.id === value);
-                if (unit) {
-                  setAgreementForm(prev => ({ ...prev, monthlyRentPaisa: unit.monthly_rent_paisa, securityDepositPaisa: unit.security_deposit_paisa }));
-                }
-              }} required disabled={!!editingAgreement}>
+                setAgreementForm(prev => ({
+                  ...prev,
+                  unitId: value,
+                  ...(unit ? { monthlyRentPaisa: unit.monthly_rent_paisa, securityDepositPaisa: unit.security_deposit_paisa } : {}),
+                }));
+              }} required>
                 {vacantUnits.map((unit) => (
                   <option key={unit.id} value={unit.id}>
-                    {unit.property_name} - {unit.building_name} - {unit.floor_label} - {unit.unit_number} (৳{formatCurrency(unit.monthly_rent_paisa)}/mo)
+                    {unit.property_name} - {unit.building_name} - {unit.floor_label} - {unit.unit_number} ({formatCurrency(unit.monthly_rent_paisa)}/mo)
                   </option>
                 ))}
-                {editingAgreement && vacantUnits.length === 0 && (
-                  <option value={editingAgreement.unit_id} selected>{editingAgreement.unit_number} (current)</option>
+                {editingAgreement && !vacantUnits.some(u => u.id === editingAgreement.unit_id) && (
+                  <option value={editingAgreement.unit_id}>{editingAgreement.unit_number} (current)</option>
                 )}
               </select>
             </div>
             <div className="form-group">
               <label htmlFor="tenantId" className="label">Tenant *</label>
-              <select id="tenantId" className="input" value={agreementForm.tenantId} onChange={(e: Event) => setAgreementForm({ ...agreementForm, tenantId: (e.currentTarget as HTMLSelectElement).value })} required disabled={!!editingAgreement}>
+              <select id="tenantId" className="input" value={agreementForm.tenantId} onChange={(e: Event) => setAgreementForm({ ...agreementForm, tenantId: (e.currentTarget as HTMLSelectElement).value })} required>
                 {tenants.map((tenant) => (
                   <option key={tenant.id} value={tenant.id}>{tenant.name} - {tenant.phone}</option>
                 ))}
-                {editingAgreement && tenants.length === 0 && (
-                  <option value={editingAgreement.tenant_id} selected>{editingAgreement.tenant_name} (current)</option>
+                {editingAgreement && !tenants.some(t => t.id === editingAgreement.tenant_id) && (
+                  <option value={editingAgreement.tenant_id}>{editingAgreement.tenant_name} (current)</option>
                 )}
               </select>
             </div>
@@ -320,21 +321,21 @@ export function AgreementsPage() {
           <div className="form-row">
             <div className="form-group">
               <label htmlFor="monthlyRentPaisa" className="label">Monthly Rent (৳) *</label>
-              <input id="monthlyRentPaisa" type="number" className="input" value={agreementForm.monthlyRentPaisa / 100} onChange={(e: Event) => setAgreementForm({ ...agreementForm, monthlyRentPaisa: Math.round(parseFloat((e.currentTarget as HTMLInputElement).value) * 100) })} placeholder="25000" required min="0" step="100" />
+              <input id="monthlyRentPaisa" type="number" className="input" value={agreementForm.monthlyRentPaisa / 100} onChange={(e: Event) => setAgreementForm({ ...agreementForm, monthlyRentPaisa: takaInputToPaisa((e.currentTarget as HTMLInputElement).value) })} placeholder="25000" required min="0" step="1" />
             </div>
             <div className="form-group">
               <label htmlFor="securityDepositPaisa" className="label">Security Deposit (৳)</label>
-              <input id="securityDepositPaisa" type="number" className="input" value={agreementForm.securityDepositPaisa / 100} onChange={(e: Event) => setAgreementForm({ ...agreementForm, securityDepositPaisa: Math.round(parseFloat((e.currentTarget as HTMLInputElement).value) * 100) })} placeholder="50000" min="0" step="100" />
+              <input id="securityDepositPaisa" type="number" className="input" value={agreementForm.securityDepositPaisa / 100} onChange={(e: Event) => setAgreementForm({ ...agreementForm, securityDepositPaisa: takaInputToPaisa((e.currentTarget as HTMLInputElement).value) })} placeholder="50000" min="0" step="1" />
             </div>
           </div>
           <div className="form-row">
             <div className="form-group">
               <label htmlFor="rentDueDay" className="label">Rent Due Day *</label>
-              <input id="rentDueDay" type="number" className="input" value={agreementForm.rentDueDay} onChange={(e: Event) => setAgreementForm({ ...agreementForm, rentDueDay: parseInt((e.currentTarget as HTMLInputElement).value) })} min="1" max="31" required />
+              <input id="rentDueDay" type="number" className="input" value={agreementForm.rentDueDay} onChange={(e: Event) => setAgreementForm({ ...agreementForm, rentDueDay: parseInt((e.currentTarget as HTMLInputElement).value, 10) || 1 })} min="1" max="31" required />
             </div>
             <div className="form-group">
               <label htmlFor="billingDay" className="label">Billing Day *</label>
-              <input id="billingDay" type="number" className="input" value={agreementForm.billingDay} onChange={(e: Event) => setAgreementForm({ ...agreementForm, billingDay: parseInt((e.currentTarget as HTMLInputElement).value) })} min="1" max="31" required />
+              <input id="billingDay" type="number" className="input" value={agreementForm.billingDay} onChange={(e: Event) => setAgreementForm({ ...agreementForm, billingDay: parseInt((e.currentTarget as HTMLInputElement).value, 10) || 1 })} min="1" max="31" required />
             </div>
           </div>
           <div className="form-group">
@@ -347,7 +348,7 @@ export function AgreementsPage() {
           </div>
           <div className="flex justify-end gap-3 pt-4">
             <button type="button" onClick={() => setShowModal(false)} className="btn-secondary">Cancel</button>
-            <button type="submit" className="btn-primary" disabled={vacantUnits.length === 0 || tenants.length === 0}>{editingAgreement ? 'Update' : 'Create'}</button>
+            <button type="submit" className="btn-primary" disabled={!editingAgreement && (vacantUnits.length === 0 || tenants.length === 0)}>{editingAgreement ? 'Update' : 'Create'}</button>
           </div>
         </form>
       </Modal>

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'preact/hooks';
-import { expenseApi, propertyApi } from '../utils/api';
-import { formatCurrency, formatDate, getCurrentDateInDhaka } from '../../shared/utils';
+import { expenseApi, propertyApi, unitApi } from '../utils/api';
+import { formatCurrency, formatDate, getCurrentDateInDhaka, takaInputToPaisa } from '../../shared/utils';
 import { LoadingSpinner } from '../components/LoadingSpinner';
 import { showToast } from '../components/Toaster';
 import { Modal } from '../components/Modal';
@@ -31,10 +31,18 @@ interface Property {
   name: string;
 }
 
+interface UnitOption {
+  id: string;
+  unit_number: string;
+  property_id: string;
+  building_name: string;
+}
+
 export function ExpensesPage() {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [properties, setProperties] = useState<Property[]>([]);
+  const [units, setUnits] = useState<UnitOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [filters, setFilters] = useState({ propertyId: '', categoryId: '', startDate: '', endDate: '' });
   const [showModal, setShowModal] = useState(false);
@@ -55,14 +63,16 @@ export function ExpensesPage() {
   const loadData = async () => {
     try {
       setLoading(true);
-      const [expensesRes, categoriesRes, propertiesRes] = await Promise.all([
+      const [expensesRes, categoriesRes, propertiesRes, unitsRes] = await Promise.all([
         expenseApi.list(filters),
         expenseApi.getCategories(),
         propertyApi.list(),
+        unitApi.list(),
       ]);
       if (expensesRes.success) setExpenses(expensesRes.data.expenses);
       if (categoriesRes.success) setCategories(categoriesRes.data.categories);
       if (propertiesRes.success) setProperties(propertiesRes.data.properties);
+      if (unitsRes.success) setUnits(unitsRes.data.units);
     } catch (error: any) {
       showToast({ type: 'error', title: 'Failed to load data', message: error.message });
     } finally {
@@ -160,6 +170,8 @@ export function ExpensesPage() {
       showToast({ type: 'error', title: 'Failed to create category', message: error.message });
     }
   };
+
+  const propertyUnits = units.filter((u) => u.property_id === expenseForm.propertyId);
 
   if (loading) return <LoadingSpinner />;
 
@@ -264,16 +276,22 @@ export function ExpensesPage() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="form-row">
             <div className="form-group">
-              <label htmlFor="propertyId" className="label">Property *</label>
-              <select id="propertyId" className="input" value={expenseForm.propertyId} onChange={(e: Event) => setExpenseForm({ ...expenseForm, propertyId: (e.currentTarget as HTMLSelectElement).value })} required>
+              <label htmlFor="expensePropertyId" className="label">Property *</label>
+              <select id="expensePropertyId" className="input" value={expenseForm.propertyId} onChange={(e: Event) => {
+                const nextPropId = (e.currentTarget as HTMLSelectElement).value;
+                const unitMatches = units.some((u) => u.id === expenseForm.unitId && u.property_id === nextPropId);
+                setExpenseForm({ ...expenseForm, propertyId: nextPropId, unitId: unitMatches ? expenseForm.unitId : '' });
+              }} required>
                 {properties.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
             </div>
             <div className="form-group">
-              <label htmlFor="unitId" className="label">Unit (optional)</label>
-              <select id="unitId" className="input" value={expenseForm.unitId} onChange={(e: Event) => setExpenseForm({ ...expenseForm, unitId: (e.currentTarget as HTMLSelectElement).value })}>
-                <option value="">Select unit or leave empty</option>
-                {/* Units would be loaded based on property */}
+              <label htmlFor="expenseUnitId" className="label">Unit (optional)</label>
+              <select id="expenseUnitId" className="input" value={expenseForm.unitId} onChange={(e: Event) => setExpenseForm({ ...expenseForm, unitId: (e.currentTarget as HTMLSelectElement).value })}>
+                <option value="">Common / Property-wide</option>
+                {propertyUnits.map((u) => (
+                  <option key={u.id} value={u.id}>{u.unit_number} ({u.building_name})</option>
+                ))}
               </select>
             </div>
           </div>
@@ -286,7 +304,7 @@ export function ExpensesPage() {
             </div>
             <div className="form-group">
               <label htmlFor="amountPaisa" className="label">Amount (৳) *</label>
-              <input id="amountPaisa" type="number" className="input" value={expenseForm.amountPaisa / 100} onChange={(e: Event) => setExpenseForm({ ...expenseForm, amountPaisa: Math.round(parseFloat((e.currentTarget as HTMLInputElement).value) * 100) })} placeholder="5000" required min="1" step="100" />
+              <input id="amountPaisa" type="number" className="input" value={expenseForm.amountPaisa / 100} onChange={(e: Event) => setExpenseForm({ ...expenseForm, amountPaisa: takaInputToPaisa((e.currentTarget as HTMLInputElement).value) })} placeholder="5000" required min="1" step="1" />
             </div>
           </div>
           <div className="form-row">

@@ -40,13 +40,26 @@
 - [x] Owner/property filtered reports
 - [x] Responsive UI
 
-## Stage 5: QA and Demo
-- [x] End-to-end tests
-- [x] Responsive checks
+## Stage 4.5: P1 Rent Reminders (WhatsApp Click-to-Chat)
+- [x] Bangladesh phone normalization (`01XXXXXXXXX` / `+8801XXXXXXXXX` → `8801XXXXXXXXX`)
+- [x] Server-derived eligibility guard & reminder history (`opened_whatsapp` only)
+- [x] Bilingual editable template modal & disabled SMS "Coming Soon" option
+
+## Stage 5: Competition Audit, QA & Demo
+- [x] End-to-end tests (`npm test`, 6 test files — re-verification in Audit Phase 3)
+- [x] Responsive checks (Playwright 390px/1280px baseline checks logged in `DEVLOG.md`)
 - [x] Seed/demo data
 - [x] Deployment preparation
-- [ ] Demo rehearsal
+- [x] Remote push (`rentex` synced with `origin/rentex` at `c5989d2`)
+- [x] Documentation-first audit setup (`AUDIT/README.md`, `ROADMAP.md`, `TOKEN-BUDGET.md`, `PROGRESS.md`)
+- [x] Audit Phase 0: Repository reconnaissance (`AUDIT/PHASE-0.md`)
+- [x] Audit Phase 1: UI/UX competitive audit (`AUDIT/PHASE-1.md`)
+- [x] Audit Phase 2: Critical workflow & functional audit (`AUDIT/PHASE-2.md`)
+- [x] Audit Phase 3: Security, code quality & deployment audit (`AUDIT/PHASE-3.md`)
+- [x] Audit Phase 4: Competition strategy & differentiation (`AUDIT/PHASE-4.md`)
+- [x] Audit Phase 5: Final execution roadmap (`AUDIT/FINAL-ROADMAP.md`)
+- [ ] Wave 1–4 execution (`AUDIT/FINAL-ROADMAP.md`: P0/P1 fixes, real tester feedback in `FEEDBACK.md`, and live Demo Day rehearsal)
 
 ---
 
-**Current Status:** Stage 5 - Build, automated tests, seed data, deployment prep, and responsive browser checks complete; awaiting remote push and final live Demo Day rehearsal
+**Current Status:** Stage 5 — Competition Audit complete (`AUDIT/PHASE-0..4.md` + `AUDIT/FINAL-ROADMAP.md`). Awaiting user approval to start Wave 1 (`P0`) execution.

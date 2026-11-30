@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatCurrency, formatDate, parseCurrency } from './utils.js';
+import { formatCurrency, formatDate, parseCurrency, takaInputToPaisa } from './utils.js';
 
 describe('formatCurrency', () => {
   it('formats positive paisa to BDT with 2 decimals', () => {
@@ -52,5 +52,20 @@ describe('parseCurrency', () => {
     expect(parseCurrency('')).toBe(0);
     expect(parseCurrency('abc')).toBe(0);
     expect(parseCurrency('   ')).toBe(0);
+  });
+});
+
+describe('takaInputToPaisa', () => {
+  it('converts valid BDT numeric strings including non-100 amounts to paisa', () => {
+    expect(takaInputToPaisa('2350')).toBe(235000);
+    expect(takaInputToPaisa('550')).toBe(55000);
+    expect(takaInputToPaisa('25000.50')).toBe(2500050);
+  });
+
+  it('safely returns 0 for empty, negative, or non-numeric inputs (never NaN)', () => {
+    expect(takaInputToPaisa('')).toBe(0);
+    expect(takaInputToPaisa('   ')).toBe(0);
+    expect(takaInputToPaisa('-100')).toBe(0);
+    expect(takaInputToPaisa('abc')).toBe(0);
   });
 });

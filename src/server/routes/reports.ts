@@ -51,8 +51,8 @@ export async function reportRoutes(app: FastifyInstance) {
       FROM rent_invoices ri
       WHERE ri.organization_id = ?
         AND ri.status NOT IN ('draft', 'void')
-        AND ri.billing_period_start >= ? AND ri.billing_period_end <= ?
-    `).get(user.organization_id, startDate, endDate) as { total: number };
+        AND ri.billing_period_start <= ? AND ri.billing_period_end >= ?
+    `).get(user.organization_id, endDate, startDate) as { total: number };
 
     const paymentsCollected = db.prepare(`
       SELECT COALESCE(SUM(p.amount_paisa), 0) as total
@@ -286,8 +286,8 @@ export async function reportRoutes(app: FastifyInstance) {
         JOIN rental_units ru ON ra.unit_id = ru.id
         WHERE ra.unit_id IN (${placeholders}) AND ri.organization_id = ?
           AND ri.status NOT IN ('draft', 'void')
-          AND ri.billing_period_start >= ? AND ri.billing_period_end <= ?
-      `).all(...unitIds, user.organization_id, query.startDate, query.endDate) as Array<{
+          AND ri.billing_period_start <= ? AND ri.billing_period_end >= ?
+      `).all(...unitIds, user.organization_id, query.endDate, query.startDate) as Array<{
         id: string;
         total_paisa: number;
       }>;
@@ -400,9 +400,9 @@ export async function reportRoutes(app: FastifyInstance) {
         FROM rent_invoices ri
         WHERE ri.agreement_id = ? AND ri.organization_id = ?
           AND ri.status NOT IN ('draft', 'void')
-          AND ri.billing_period_start >= ? AND ri.billing_period_end <= ?
+          AND ri.billing_period_start <= ? AND ri.billing_period_end >= ?
         ORDER BY ri.billing_period_start
-      `).all(tenant.agreement_id, user.organization_id, query.startDate, query.endDate) as Array<{
+      `).all(tenant.agreement_id, user.organization_id, query.endDate, query.startDate) as Array<{
         id: string;
         total_paisa: number;
       }>;
@@ -601,8 +601,8 @@ export async function reportRoutes(app: FastifyInstance) {
         JOIN buildings b ON f.building_id = b.id
         WHERE b.property_id = ? AND ri.organization_id = ?
           AND ri.status NOT IN ('draft', 'void')
-          AND ri.billing_period_start >= ? AND ri.billing_period_end <= ?
-      `).all(prop.id, user.organization_id, query.startDate, query.endDate) as Array<{
+          AND ri.billing_period_start <= ? AND ri.billing_period_end >= ?
+      `).all(prop.id, user.organization_id, query.endDate, query.startDate) as Array<{
         id: string;
         total_paisa: number;
       }>;

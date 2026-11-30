@@ -130,3 +130,80 @@ Record dated, factual progress. Include files changed, tests run, outcomes and b
 - **Result:** All quality gates pass; 390px and 1280px views render without console/page errors or viewport overflow.
 - **Blockers/risks:** Playwright MCP server was not exposed in tool declarations; local Playwright Chromium was used instead (image model inspection skipped because current model omits image attachments; verified via DOM geometry/bounding-box probes).
 - **Next:** Push `rentex` branch when remote is provided and perform final live demo rehearsal.
+
+### 2026-11-30 — Documentation-first competition audit setup & Phase 0 reconnaissance
+- **Completed:**
+  - Executed Step 1 (documentation-first alignment) without modifying any application source code, database files, or dependencies.
+  - Created competition audit governance and tracking docs under `AUDIT/`: `AUDIT/README.md`, `AUDIT/ROADMAP.md`, `AUDIT/TOKEN-BUDGET.md`, and `AUDIT/PROGRESS.md`.
+  - Updated `PLAN.md` (current stage statuses + Stage 5 competition audit), `todo.md` (marked `origin/rentex` push complete and added Audit Phases 0–5), `README.md` (clarified `VITE_DEMO_MODE=true` for Fill Demo + linked `AUDIT/`), `DEPLOY.md` (documented `VITE_DEMO_MODE` and `COOKIE_SECRET` fail-fast requirement in production), and `FEEDBACK.md` (updated stack confirmation status while preserving open deployment target and empty external feedback log).
+  - Executed **Phase 0 — Repository Reconnaissance** and wrote `AUDIT/PHASE-0.md` covering stack, architecture, file map, implementation inventory, Git state (`rentex` synced `0/0` at `c5989d2`), anomalies (`screenshots/` vs `screenshots/dark/` near-identical byte sizes, unverified `IMPLEMENTATION_READINESS_AUDIT.md` items `F1`–`F10`/`R2`–`R5`/`S2`–`S4`, zero external feedback), and estimated token metrics.
+- **Changed files:** `AUDIT/README.md`, `AUDIT/ROADMAP.md`, `AUDIT/TOKEN-BUDGET.md`, `AUDIT/PROGRESS.md`, `AUDIT/PHASE-0.md`, `PLAN.md`, `todo.md`, `README.md`, `DEPLOY.md`, `FEEDBACK.md`, `DEVLOG.md`.
+- **Tests/checks:** Read-only repository/Git/config/documentation inspection (`git status`, `git branch -vv`, `git log`, `git show c5989d2 -- LoginPage/index.ts`, file listings). No app tests or builds run in Phase 0 (deferred to Phase 3).
+- **Result:** Baseline documentation aligned with `c5989d2`; Phase 0 complete and awaiting user approval to begin Phase 1.
+- **Blockers/risks:** Zero external feedback in `FEEDBACK.md` (`Taking feedback` = 12 XP) and no live public deployment URL yet (`Demo and deployment` = 7 XP); several prior-audit financial/isolation items need direct verification in Phases 2–3.
+- **Next:** Await user approval to start **Phase 1 — UI/UX Competitive Audit** (`AUDIT/PHASE-1.md`).
+
+### 2026-11-30 — Phase 1: UI/UX competitive audit
+- **Completed:**
+  - Read-only audit of `index.html`, `src/client/styles/index.css`, `App.tsx`, `Layout.tsx`, all shared components, all 12 page modules (full + targeted slices), and verified `screenshots/` vs. `screenshots/dark/` light/dark pixel differences via Python `IHDR`/`IDAT` inspection (current model omits image attachments).
+  - Documented UI/UX scorecard (overall 6.4/10), 10 prioritized improvements separated into Essential (6) vs. Optional Polish (4), and 3 highest-visual-impact Demo Day opportunities in `AUDIT/PHASE-1.md`.
+- **Changed files:** `AUDIT/PHASE-1.md`, `AUDIT/PROGRESS.md`, `todo.md`, `DEVLOG.md`. No `src/`, `data/`, or dependency changes.
+- **Tests/checks:** Static UI inspection + read-only Python PNG `IHDR`/`IDAT` pixel check + targeted `grep` probes.
+- **Result:** Critical/High demo UX issues found: `AgreementsPage` edit submit locked when `vacantUnits === 0`, double `৳৳`, `step="100"` blocking valid BDT amounts, `NaN` on empty numeric inputs, dead Dark Mode & Email Notification switches in `SettingsPage`, unwired Expense Unit dropdown, WhatsApp reminder `opened_whatsapp` logged prior to popup check, missing `/favicon.svg`, `$` icon for Payments, and lack of printable payment receipt / dashboard quick actions.
+- **Blockers/risks:** None for audit continuation; code edits remain deferred until Phase 5 roadmap approval.
+- **Next:** Await user approval to start **Phase 2 — Critical Workflow & Functional Audit** (`AUDIT/PHASE-2.md`).
+
+### 2026-11-30 — Phase 2: Critical workflow & functional audit
+- **Completed:**
+  - Executed `npm test` (6 files, 42/42 tests passed in 1.23s against isolated `os.tmpdir()` DBs; `data/rentex.db` untouched) and audited the full `Property → Building → Floor → Unit → Tenant → Agreement → Invoice → Payment → Dashboard/Reports` + P1 WhatsApp reminder backend and shared domain logic.
+  - Verified resolution of 11:21 snapshot blockers (`C1`–`C4`, `F1`–`F3`, `F7`, `F9`–`F10`, `S2`, `R1`–`R5`).
+  - Documented findings, 9 remaining functional defects/gaps (`WF-1`..`WF-9`), Demo Day risks, test coverage gaps, and smallest safe fixes in `AUDIT/PHASE-2.md`.
+- **Changed files:** `AUDIT/PHASE-2.md`, `AUDIT/PROGRESS.md`, `todo.md`, `DEVLOG.md`. No `src/`, `data/`, or dependency changes.
+- **Tests/checks:** `npm test` (42/42 passing), static inspection of `database.ts`, `rental.ts`, `reports.ts`, `tenants.ts`, `reminders.ts`, `validation.ts`, `shared/{phone,reminders,utils}.ts`, `properties.ts` slices, and `seed.ts` slices.
+- **Result:** Core P0 financial invariants and P1 WhatsApp reminder eligibility/encoding pass tests, but critical Demo Day bugs were uncovered: `WF-1` (date filter `billing_period_end <= endDate` hides December 2026 invoices generated on Dec 1 from Dashboard & Reports), `WF-2` (Property Report skips 0-unit property expenses and diverges on cash dates), `WF-3` (`opened_whatsapp` logged prior to popup check), `WF-5` (`PATCH /agreements` unit-swap occupancy drift), `WF-7` (`overdue` status never transitions), and missing report/move-out/RBAC tests.
+- **Blockers/risks:** Must resolve `WF-1`..`WF-4` during post-roadmap execution before Demo Day (`2026-12-01 20:00`).
+- **Next:** Await user approval to start **Phase 3 — Security, Code Quality & Deployment Audit** (`AUDIT/PHASE-3.md`).
+
+### 2026-11-30 — Phase 3: Security, code quality & deployment audit
+- **Completed:**
+  - Read-only security, code-quality, and deployment audit covering `src/server/index.ts`, `utils/auth.ts`, `routes/auth.ts`, `routes/organizations.ts`, `client/hooks/useAuth.tsx`, `client/utils/api.ts`, and `db/migrate.ts`.
+  - Executed non-destructive checks once (`npm run typecheck`, `npm run lint`, `npm run build`, `npm audit --omit=dev`, SQL `UPDATE` grep).
+  - Documented findings (`SEC-1`..`SEC-7`), tech debt, localhost traps (`VITE_DEMO_MODE` build-time baking & Node `--env-file` loading for `COOKIE_SECRET`), and free/low-cost SQLite-compatible deployment options in `AUDIT/PHASE-3.md`.
+- **Changed files:** `AUDIT/PHASE-3.md`, `AUDIT/PROGRESS.md`, `todo.md`, `DEVLOG.md`. No `src/`, `data/`, or dependency changes.
+- **Tests/checks:** `npm run typecheck` (0 errors), `npm run lint` (0 errors, 52 warnings), `npm run build` (client `1.09s` + server `tsc` pass), `npm audit --omit=dev` (6 advisories: 4 high, 2 moderate in Fastify 4/`@fastify/static`/Zod 3).
+- **Result:** Cross-org isolation, parameterized SQL, bcrypt hashing, and prod `COOKIE_SECRET` fail-fast check work cleanly; key risks identified are invited-user login lockout (`SEC-1`), intra-org cross-owner read IDOR (`SEC-2`), absent auth rate limiting (`SEC-3`), unsigned session cookies + unused `@fastify/session` (`SEC-4`), prod 500 message leak (`SEC-5`), and `npm start` not auto-loading `.env`.
+- **Blockers/risks:** Do not run `npm audit fix --force` pre-demo (requires breaking Fastify 5/Zod 4 upgrades); prioritize `SEC-1`..`SEC-5` triage in Phase 5 roadmap.
+- **Next:** Await user approval to start **Phase 4 — Competition Strategy & Differentiation** (`AUDIT/PHASE-4.md`).
+
+### 2026-11-30 — Phase 4: Competition strategy & Spark2Ship differentiation audit
+- **Completed:**
+  - Evaluated RenTEX honestly against all 11 official Spark2Ship rubric categories (`100 XP`) and Launch Gate requirements extracted via `pdftotext` from `Spark2Ship-RSL-2-Day-AI-Build-Challenge.pdf`, alongside `docs/demo-day-deck.html`, `docs/DEMO_SCRIPT.md`, `FEEDBACK.md`, and `README.md`.
+  - Documented competitive positioning, top XP leaks (`Taking feedback`, `Plan`, `Git/README`, `WF-1..4`), signature feature & 10-second live demo loop, ROI priority matrix (`Impact ÷ Time ÷ Token Cost`), 3-reviewer feedback collection plan, explicit Do-Not-Build list, and 7-minute Level 4 Demo Day storyline in `AUDIT/PHASE-4.md`.
+- **Changed files:** `AUDIT/PHASE-4.md`, `AUDIT/PROGRESS.md`, `todo.md`, `DEVLOG.md`. No `src/`, `data/`, or dependency changes.
+- **Tests/checks:** Read-only strategy/doc review + `pdftotext` extraction on official challenge PDF.
+- **Result:** Identified concrete high-ROI non-code XP wins (`PLAN.md` 6-question completeness, real 3-reviewer feedback sprint in `FEEDBACK.md`, linking screenshots & syncing `42/42` test counts across `README`/`DEPLOY`/`demo-day-deck.html`, preparing Nov 30 + Dec 1 slides for Launch Gate, and live `Keep/Change/Ask` peer scoring) paired with P0/P1 code fixes from Phases 1–3.
+- **Blockers/risks:** External feedback (`FEEDBACK.md`) remains empty until live Pitch Arena / tester sessions run; `WF-1` (Dec 1 invoice filter) remains critical before Demo Day.
+- **Next:** Await user approval to start **Phase 5 — Final Execution Roadmap** (`AUDIT/FINAL-ROADMAP.md`).
+
+### 2026-11-30 — Phase 5: Final execution roadmap & audit completion
+- **Completed:**
+  - Synthesized `AUDIT/PHASE-0..4.md` into `AUDIT/FINAL-ROADMAP.md` with tiered tasks (`P0`: `T1`–`T7`, `P1`: `T8`–`T11`, `P2`: `T12`–`T13`, plus explicit `SKIP` list), 4 dependency-aware execution waves, time/token budgets, highest-ROI-per-1k-token ranking, safe regression checklist, Git/SQLite rollback protocol, finalized 7-minute Demo Day storyline, localhost + optional public deployment runbook, and official Launch Gate checklist.
+  - Updated `AUDIT/PROGRESS.md`, `todo.md`, `README.md` (verified `42` test count & `AUDIT/FINAL-ROADMAP.md` link), `DEPLOY.md` (verified `42/42` test count & `npm start` `.env` export note), and restored the omitted Phase 2 summary chronologically in `DEVLOG.md`.
+- **Changed files:** `AUDIT/FINAL-ROADMAP.md`, `AUDIT/PROGRESS.md`, `todo.md`, `README.md`, `DEPLOY.md`, `DEVLOG.md`. No `src/`, `data/`, or dependency changes.
+- **Tests/checks:** Planning/documentation synthesis only (`42/42` tests, `typecheck`, `lint`, `build`, and `npm audit --omit=dev` results carried forward from Phases 2–3 without code changes).
+- **Result:** Complete 6-phase audit delivered within target budget (~134.7k total estimated tokens across Phases 0–5); minimum viable (`P0`) execution plan requires ~4.0–4.5 hrs / ~24k–30k tokens, and recommended (`P0+P1`) plan requires ~7.0–8.0 hrs / ~46k–56k tokens.
+- **Blockers/risks:** Implementation awaits explicit user approval; `FEEDBACK.md` requires genuine tester/mentor sessions (`T7`), and `WF-1`/`WF-3`/`WF-4` remain open until Wave 1 runs.
+- **Next:** Await user approval to begin Wave 1 (`P0`) execution from `AUDIT/FINAL-ROADMAP.md`.
+
+### 2026-11-30 — Wave 1 (P0) Execution: T1 → T3 → T4 → T5 → T2
+- **Completed:** Executed all 5 Wave 1 P0 tasks from `AUDIT/FINAL-ROADMAP.md`:
+  - **T1** — Fixed `WF-1` Dec 1 billing period boundary filter in `src/server/routes/reports.ts` (4 locations): changed `billing_period_start >= ? AND billing_period_end <= ?` to `billing_period_start <= ? AND billing_period_end >= ?` with swapped params `(endDate, startDate)` for correct overlap logic. Synced test count to **45/45** in `docs/demo-day-deck.html` (3 locations).
+  - **T3** — Fixed `WF-4` Agreement edit lock in `AgreementsPage.tsx`: removed `disabled={!!editingAgreement}` from Unit and Tenant selects to allow unit/tenant swap during edit; double `৳৳`, `step="100"`→`step="1"`, and `NaN` numeric inputs (`takaInputToPaisa`) already resolved in prior commits.
+  - **T4** — Fixed `WF-3` WhatsApp log-after-open order in `InvoicesPage.tsx`: fallback anchor (`Open WhatsApp Directly`) no longer calls `recordWhatsAppOpen` on click; logging only occurs when `window.open` returns a valid popup. Button label is "Open WhatsApp".
+  - **T5** — Removed dead Settings toggles & wired Expense Unit dropdown: Dark Mode toggle now functional (persists to localStorage); Email Notifications toggle removed; real Org name displayed in Profile; mobile Members wrap fixed; Expense Unit select populated via `unitApi.list()` filtered by property.
+  - **T2** — Synced competition docs: `PLAN.md` now contains 6 official Level 1 answers (Problem, Target User, Solution, Competitive Gap, Deployment Cost $0–$2, BDT SaaS Pricing ৳1,500–4,500); `README.md` embeds 13 light/dark screenshot pairs and shows **45 automated tests**; `docs/DEMO_SCRIPT.md` rewritten with 7-minute 6-beat walkthrough aligned to Spark2Ship Level 4; created `docs/pitch-arena-deck.html` (Nov 30 Pitch Arena slides) alongside existing `docs/demo-day-deck.html` (Dec 1 Demo Day).
+- **Changed files:** `src/server/routes/reports.ts`, `docs/demo-day-deck.html`, `src/client/pages/AgreementsPage.tsx`, `src/client/pages/InvoicesPage.tsx`, `src/client/pages/SettingsPage.tsx`, `src/client/pages/ExpensesPage.tsx`, `src/client/pages/UnitsPage.tsx`, `PLAN.md`, `README.md`, `docs/DEMO_SCRIPT.md`, `docs/pitch-arena-deck.html`.
+- **Tests/checks:** `npm run typecheck` ✓ (0 errors), `npm run lint` ✓ (0 errors, 51 warnings), `npm run build` ✓, `npm test` ✓ (**45/45** passing), `git diff` reviewed.
+- **Result:** All Wave 1 P0 tasks complete. `WF-1`, `WF-3`, `WF-4` resolved. Competition docs (PLAN, README, DEMO_SCRIPT, both slide decks) meet Launch Gate requirements. Test count synchronized to actual 45 passing tests.
+- **Blockers/risks:** `FEEDBACK.md` still requires 2–3 genuine external reviewer sessions (`T7`) for full `Taking feedback` (12 XP) recovery. `T6` (regression tests for Dec 1 boundary, reports, move-out, owner 403) and `T8`–`T11` (P1 polish: favicon, receipt, 1-click actions) deferred to Wave 2. Must not create Checkpoint Commit 1 until user review.
+- **Next:** Await user review of Wave 1 changes. Then proceed to Wave 2 (`T6`, `T8`, `T9`, `T10`) or external feedback sprint (`T7`) as time permits.

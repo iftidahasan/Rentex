@@ -3,16 +3,18 @@
 ## Demo objective
 Show that a landlord or property management company can operate a multi-property rental portfolio from one web dashboard.
 
-## Suggested 5–7 minute walkthrough
-1. **Problem (30 sec):** Multiple buildings, tenants, rent dates and expenses are difficult to track manually.
-2. **Organization (30 sec):** Show an individual landlord or management-company workspace.
-3. **Owners and properties (45 sec):** Show two owners and two properties.
-4. **Units and tenants (60 sec):** Navigate buildings/floors/units and register or open tenants.
-5. **Rent cycle (90 sec):** Generate an invoice and record a partial payment.
-6. **Outstanding dues (45 sec):** Show tenant-level and property-level outstanding balances.
-7. **Rent reminder (45 sec, P1 only):** Open a partially paid invoice, click Remind via WhatsApp, preview/edit the Bangla or English message, and open WhatsApp with the prefilled text. Do not press Send during the demo. Show the reminder history row as `opened_whatsapp` and the disabled SMS "Coming Soon" option. Never say the message was sent or delivered.
-8. **Expenses (30 sec):** Add a maintenance expense.
-9. **Dashboard/reports (60 sec):** Show collected rent, dues, expenses, occupancy and owner/property reports.
+## 7-Minute Walkthrough (Aligned with Spark2Ship Level 4: 6 Required Beats)
+
+| Time | Beat | Screen / Artifact | Key Scripted Points & Live Actions |
+|------|------|-------------------|-----------------------------------|
+| **0:00–0:40** | **1. Project & Problem** | Deck Slides 1–2 | "In Bangladesh, multi-property landlords & management firms lose track of partial cash/bKash rent across notebooks. **RenTEX** unifies Owners → Units → Invoices → Reconciled BDT Dues → WhatsApp Reminders." |
+| **0:40–1:25** | **2. Real Feedback & Scope Discipline** | Deck Slide 4 + `FEEDBACK.md` | Cite **actual** Pitch Arena / tester `Keep/Change/Ask` feedback from `FEEDBACK.md`—specifically guarding P0 correctness before P1 and keeping WhatsApp honest (`opened_whatsapp` only, SMS `"Coming Soon"`). |
+| **1:25–2:10** | **3. AI Engineering Team & Roadblocks** | Deck Slides 5–6 + `DEVLOG.md` + `AUDIT/` | Show `AGENTS.md`, `prompts/`, and `AUDIT/` token-efficient workflow. Share **2–3 concrete roadblocks beaten**: (1) `requireOrgAccess(sessionId, '')` + 357 TS errors caught by independent audit, (2) `@fastify/static` / DB root prod trap, (3) Dec 1 billing-period boundary catch (`WF-1`). |
+| **2:10–3:00** | **4a. Live Portfolio** | Browser: Login → Dashboard → Properties | Log in (`demo@rentex.app`), show live DB KPIs (2 properties, 4 buildings, 19 units, occupancy, 12-mo chart) & 2 registered Owners. |
+| **3:00–4:30** | **4b. Live Rent Collection & Receipt** | Dashboard / Invoices → Payments → Receipt | Generate Dec invoice (or pick partial invoice) → 1-click **Record Payment (`৳5,000` bKash)** → show **Printable BDT Receipt** → show outstanding & Dashboard reconcile live. |
+| **4:30–5:25** | **4c. Signature Feature: Honest Bilingual WhatsApp** | Invoices → WhatsApp Modal | Click **Remind via WhatsApp** on remaining due → show `8801X` validation, toggle English / বাংলা template, open `wa.me` link *(do not press Send)* → verify `opened_whatsapp` history & disabled SMS `"Coming Soon"`. |
+| **5:25–6:10** | **4d. Expenses & Owner Statement** | Expenses → Reports (Owner Statement) | Add unit-linked expense (`৳2,350`), open **Owner Statement** for Rahim Uddin, export CSV / preview print. |
+| **6:10–7:00** | **5. Deployment & Sales Plan** | Deck Slides 8–9 + `DEPLOY.md` | Single-process Node + SQLite (`NODE_ENV=production npm start`, backed by `45+` tests & `DEPLOY.md`); BDT 1,500–4,500/mo tiered SaaS pricing for BD landlords/PMCs. |
 
 ## Demo preparation
 - Use seeded or prepared database records, not hardcoded UI values.

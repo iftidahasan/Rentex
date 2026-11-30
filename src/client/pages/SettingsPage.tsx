@@ -25,7 +25,7 @@ interface Member {
 }
 
 export function SettingsPage() {
-  const { user, switchOrganization, refresh } = useAuth();
+  const { user, switchOrganization } = useAuth();
   const [activeTab, setActiveTab] = useState<'profile' | 'organization' | 'members'>('profile');
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
@@ -33,6 +33,8 @@ export function SettingsPage() {
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [inviteForm, setInviteForm] = useState({ email: '', role: 'staff' });
   const [showDeleteMemberConfirm, setShowDeleteMemberConfirm] = useState<string | null>(null);
+
+  const currentOrg = organizations.find((o) => o.id === user?.organization_id);
 
   useEffect(() => {
     loadData();
@@ -112,7 +114,7 @@ export function SettingsPage() {
       {/* Tabs */}
       <div className="card">
         <div className="border-b border-gray-200 dark:border-gray-700">
-          <nav className="flex gap-4 p-4" role="tablist">
+          <nav className="flex gap-4 p-4 overflow-x-auto whitespace-nowrap" role="tablist">
             {[
               { id: 'profile', label: 'Profile', icon: UserIcon },
               { id: 'organization', label: 'Organization', icon: BuildingIcon },
@@ -137,7 +139,7 @@ export function SettingsPage() {
         </div>
 
         <div className="p-6">
-          {activeTab === 'profile' && <ProfileTab user={user} />}
+          {activeTab === 'profile' && <ProfileTab user={user} currentOrg={currentOrg} />}
           {activeTab === 'organization' && <OrganizationTab organizations={organizations} currentOrgId={user?.organization_id || ''} onSwitch={handleSwitchOrg} loading={loading} />}
           {activeTab === 'members' && <MembersTab members={members} userId={user?.id || ''} onInvite={() => setShowInviteModal(true)} onUpdate={handleUpdateMember} onDelete={(id) => setShowDeleteMemberConfirm(id)} loading={loading} />}
         </div>
@@ -180,19 +182,43 @@ export function SettingsPage() {
   );
 }
 
-function ProfileTab({ user }: { user: any }) {
+function ProfileTab({ user, currentOrg }: { user: any; currentOrg?: Organization }) {
+  const [darkMode, setDarkMode] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return localStorage.getItem('rentex-theme') === 'dark';
+  });
+
+  useEffect(() => {
+    const onThemeChange = (e: Event) => {
+      const detail = (e as CustomEvent<{ dark: boolean }>).detail;
+      if (typeof detail?.dark === 'boolean') setDarkMode(detail.dark);
+    };
+    window.addEventListener('rentex-theme-change', onThemeChange);
+    return () => window.removeEventListener('rentex-theme-change', onThemeChange);
+  }, []);
+
+  const toggleDarkMode = () => {
+    const next = !darkMode;
+    setDarkMode(next);
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.toggle('dark', next);
+      localStorage.setItem('rentex-theme', next ? 'dark' : 'light');
+      window.dispatchEvent(new CustomEvent('rentex-theme-change', { detail: { dark: next } }));
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-6 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">
-        <div className="w-20 h-20 rounded-full bg-primary-100 dark:bg-primary-900 flex items-center justify-center">
+        <div className="w-20 h-20 rounded-full bg-primary-100 dark:bg-primary-900 flex items-center justify-center flex-shrink-0">
           <UserIcon className="w-10 h-10 text-primary-600 dark:text-primary-400" />
         </div>
-        <div>
-          <h3 className="text-xl font-bold text-gray-900 dark:text-white">{user?.name}</h3>
-          <p className="text-gray-500 dark:text-gray-400">{user?.email}</p>
-          <div className="flex items-center gap-4 mt-2">
-            <span className="px-3 py-1 bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 rounded-full text-sm font-medium">
-              {user?.role}
+        <div className="min-w-0">
+          <h3 className="text-xl font-bold text-gray-900 dark:text-white truncate">{user?.name}</h3>
+          <p className="text-gray-500 dark:text-gray-400 truncate">{user?.email}</p>
+          <div className="flex items-center gap-2 mt-2 flex-wrap">
+            <span className="px-3 py-1 bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 rounded-full text-sm font-medium capitalize">
+              {user?.role?.replace('_', ' ')}
             </span>
           </div>
         </div>
@@ -201,46 +227,54 @@ function ProfileTab({ user }: { user: any }) {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="card p-6">
           <h4 className="font-semibold text-gray-900 dark:text-white mb-4">Account Information</h4>
-          <dl className="space-y-3">
-            <div className="flex justify-between">
+          <dl className="space-y-3 text-sm">
+            <div className="flex justify-between gap-4">
               <dt className="text-gray-500 dark:text-gray-400">Name</dt>
-              <dd className="font-medium">{user?.name}</dd>
+              <dd className="font-medium text-right">{user?.name}</dd>
             </div>
-            <div className="flex justify-between">
+            <div className="flex justify-between gap-4">
               <dt className="text-gray-500 dark:text-gray-400">Email</dt>
-              <dd className="font-medium">{user?.email}</dd>
+              <dd className="font-medium text-right truncate">{user?.email}</dd>
             </div>
-            <div className="flex justify-between">
+            <div className="flex justify-between gap-4">
               <dt className="text-gray-500 dark:text-gray-400">Role</dt>
-              <dd className="font-medium capitalize">{user?.role}</dd>
+              <dd className="font-medium capitalize text-right">{user?.role?.replace('_', ' ')}</dd>
             </div>
-            <div className="flex justify-between">
+            <div className="flex justify-between gap-4">
               <dt className="text-gray-500 dark:text-gray-400">Organization</dt>
-              <dd className="font-medium">{user?.organization_id?.slice(0, 8)}...</dd>
+              <dd className="font-medium text-right">{currentOrg?.name || user?.organization_id?.slice(0, 8)}</dd>
             </div>
           </dl>
         </div>
 
         <div className="card p-6">
-          <h4 className="font-semibold text-gray-900 dark:text-white mb-4">Preferences</h4>
+          <h4 className="font-semibold text-gray-900 dark:text-white mb-4">Workspace Settings</h4>
           <div className="space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="font-medium">Dark Mode</p>
-                <p className="text-sm text-gray-500 dark:text-gray-400">System preference (auto)</p>
+                <p className="text-sm text-gray-500 dark:text-gray-400">{darkMode ? 'Dark theme active' : 'Light theme active'}</p>
               </div>
-              <button className="relative inline-flex h-6 w-11 items-center rounded-full bg-gray-300 dark:bg-gray-600 transition-colors" aria-label="Dark mode toggle">
-                <span className="inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition translate-x-5" />
+              <button
+                type="button"
+                role="switch"
+                aria-checked={darkMode}
+                onClick={toggleDarkMode}
+                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${darkMode ? 'bg-primary-600' : 'bg-gray-300 dark:bg-gray-600'}`}
+                aria-label="Toggle dark mode"
+              >
+                <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition ${darkMode ? 'translate-x-6' : 'translate-x-1'}`} />
               </button>
             </div>
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="font-medium">Notifications</p>
-                <p className="text-sm text-gray-500 dark:text-gray-400">Email notifications for payments and reminders</p>
+            <div className="pt-3 border-t border-gray-100 dark:border-gray-700 text-sm space-y-1.5">
+              <div className="flex justify-between">
+                <span className="text-gray-500 dark:text-gray-400">Currency & Timezone</span>
+                <span className="font-medium">BDT (৳) · Asia/Dhaka</span>
               </div>
-              <button className="relative inline-flex h-6 w-11 items-center rounded-full bg-primary-600 transition-colors" aria-label="Notifications toggle">
-                <span className="inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition translate-x-5" />
-              </button>
+              <div className="flex justify-between">
+                <span className="text-gray-500 dark:text-gray-400">Rent Reminders</span>
+                <span className="font-medium">WhatsApp Click-to-Chat (SMS: Coming Soon)</span>
+              </div>
             </div>
           </div>
         </div>
@@ -297,17 +331,17 @@ function MembersTab({ members, userId, onInvite, onUpdate, onDelete, loading }: 
         <div className="space-y-3">
           {members.map((member) => (
             <div key={member.id} className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-4">
-                  <div className="w-10 h-10 rounded-full bg-primary-100 dark:bg-primary-900 flex items-center justify-center">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-4 min-w-0">
+                  <div className="w-10 h-10 rounded-full bg-primary-100 dark:bg-primary-900 flex items-center justify-center flex-shrink-0">
                     <UserIcon className="w-5 h-5 text-primary-600 dark:text-primary-400" />
                   </div>
-                  <div>
-                    <p className="font-medium text-gray-900 dark:text-white">{member.name}</p>
-                    <p className="text-sm text-gray-500 dark:text-gray-400">{member.email}</p>
+                  <div className="min-w-0">
+                    <p className="font-medium text-gray-900 dark:text-white truncate">{member.name}</p>
+                    <p className="text-sm text-gray-500 dark:text-gray-400 truncate">{member.email}</p>
                   </div>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2 flex-wrap">
                   <select
                     value={member.role}
                     onChange={(e: Event) => onUpdate(member.id, { role: (e.currentTarget as HTMLSelectElement).value })}

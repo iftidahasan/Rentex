@@ -11,9 +11,10 @@
 - `HOST` (default `0.0.0.0`) — Network bind address
 - `NODE_ENV` (`development` | `production`) — Serves `dist/client` in production
 - `CLIENT_URL` (default `http://localhost:5173`) — Allowed CORS origin in development
-- `COOKIE_SECRET` — Cookie signing secret (set a strong random string in production)
+- `COOKIE_SECRET` — Cookie signing secret (**required** at startup when `NODE_ENV=production`; server throws if unset)
 - `COOKIE_SECURE` (`false` for local HTTP, `true` behind HTTPS reverse proxy) — Controls `Secure` attribute on session cookie
 - `DATABASE_PATH` (default `./data/rentex.db`) — SQLite database file path
+- `VITE_DEMO_MODE` (`false` by default) — Build-time Vite flag; set to `true` only for demo builds that should display the **Fill Demo** login shortcut
 
 WhatsApp Click-to-Chat requires **zero** server credentials: the browser opens `https://wa.me/8801XXXXXXXXX?text=...`. The disabled SMS "Coming Soon" option uses no provider keys.
 
@@ -23,7 +24,8 @@ WhatsApp Click-to-Chat requires **zero** server credentials: the browser opens `
 npm ci
 npm run db:migrate
 npm run build
-NODE_ENV=production npm start
+# Note: npm start does not auto-load .env; export vars in shell or use: node --env-file-if-exists=.env dist/server/server/index.js
+NODE_ENV=production COOKIE_SECRET="<your-strong-random-secret>" npm start
 ```
 
 Verify health endpoint:
@@ -53,7 +55,7 @@ curl http://127.0.0.1:3000/health
 - [x] Production build succeeds (`npm run build`).
 - [x] Production start & `/health`, `/`, `/api/auth/login`, `/api/dashboard/metrics` verified (`NODE_ENV=production npm start`).
 - [x] Database migrations and clean demo seed verified (`npm run db:reset`).
-- [x] Automated unit + HTTP API integration tests pass (`npm test` — 41/41).
+- [x] Automated unit + HTTP API integration tests pass (`npm test` — 42/42).
 - [x] TypeScript (`npm run typecheck`) and ESLint (`npm run lint`) pass with 0 errors.
 - [x] SMS remains disabled as "Coming Soon" and reminder status records `opened_whatsapp` only.
 - [ ] Configure real production `COOKIE_SECRET` and `COOKIE_SECURE=true` behind HTTPS before public internet deployment.

@@ -38,8 +38,20 @@ export function Layout({ children }: { children: ComponentChildren }) {
     if (typeof document !== 'undefined') {
       document.documentElement.classList.toggle('dark', darkMode);
       localStorage.setItem('rentex-theme', darkMode ? 'dark' : 'light');
+      window.dispatchEvent(new CustomEvent('rentex-theme-change', { detail: { dark: darkMode } }));
     }
   }, [darkMode]);
+
+  useEffect(() => {
+    const onThemeChange = (e: Event) => {
+      const detail = (e as CustomEvent<{ dark: boolean }>).detail;
+      if (typeof detail?.dark === 'boolean') {
+        setDarkMode((prev) => (prev === detail.dark ? prev : detail.dark));
+      }
+    };
+    window.addEventListener('rentex-theme-change', onThemeChange);
+    return () => window.removeEventListener('rentex-theme-change', onThemeChange);
+  }, []);
 
   useEffect(() => {
     loadOrganizations();

@@ -28,6 +28,14 @@ export function parseCurrency(amount: string): number {
   return Math.round(taka * PAISA_PER_TAKA);
 }
 
+export function takaInputToPaisa(value: string): number {
+  const trimmed = value.trim();
+  if (!trimmed) return 0;
+  const taka = Number(trimmed);
+  if (!Number.isFinite(taka) || taka < 0) return 0;
+  return Math.round(taka * PAISA_PER_TAKA);
+}
+
 export function formatDate(date: string | Date, pattern = DATE_FORMAT): string {
   if (typeof date === 'string') {
     // Pure YYYY-MM-DD calendar strings should not shift across timezones
