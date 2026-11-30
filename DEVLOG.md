@@ -207,3 +207,10 @@ Record dated, factual progress. Include files changed, tests run, outcomes and b
 - **Result:** All Wave 1 P0 tasks complete. `WF-1`, `WF-3`, `WF-4` resolved. Competition docs (PLAN, README, DEMO_SCRIPT, both slide decks) meet Launch Gate requirements. Test count synchronized to actual 45 passing tests.
 - **Blockers/risks:** `FEEDBACK.md` still requires 2–3 genuine external reviewer sessions (`T7`) for full `Taking feedback` (12 XP) recovery. `T6` (regression tests for Dec 1 boundary, reports, move-out, owner 403) and `T8`–`T11` (P1 polish: favicon, receipt, 1-click actions) deferred to Wave 2. Must not create Checkpoint Commit 1 until user review.
 - **Next:** Await user review of Wave 1 changes. Then proceed to Wave 2 (`T6`, `T8`, `T9`, `T10`) or external feedback sprint (`T7`) as time permits.
+
+### 2026-11-30 — Checkpoint Commit 1: Wave 1 P0 Complete (`aec7ded`)
+- **Commit:** `aec7ded` — `fix(reports): WF-1 Dec 1 billing period boundary filter (4 queries)...` (56 files, +1561/-131 lines)
+- **Verified:** `typecheck` ✅, `lint` ✅, `build` ✅, `test` ✅ 45/45 (+3 regression tests)
+- **WF-1, WF-3, WF-4** resolved; competition docs synced; both slide decks committed; 13 screenshot pairs tracked
+- **Working tree clean**, branch `rentex` ahead 1 commit vs `origin/rentex`
+- **Next:** Await user approval to begin Wave 2 (`T6`, `T8`, `T9`, `T10`) or external feedback sprint (`T7`).

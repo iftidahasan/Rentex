@@ -2,6 +2,7 @@
 
 **Last Updated:** 2026-11-30
 **Git Baseline:** `rentex` @ `c5989d2` (synced `0/0` with `origin/rentex`)
+**Checkpoint 1:** `rentex` @ `aec7ded` (Wave 1 P0 complete, ahead 1/0 vs `origin/rentex`)
 
 ## Phase Status
 
@@ -13,7 +14,19 @@
 | Phase 2 | Critical Workflow & Functional Audit | **COMPLETE** | `AUDIT/PHASE-2.md` | Complete |
 | Phase 3 | Security, Code Quality & Deployment Audit | **COMPLETE** | `AUDIT/PHASE-3.md` | Complete |
 | Phase 4 | Competition Strategy & Differentiation | **COMPLETE** | `AUDIT/PHASE-4.md` | Complete |
-| Phase 5 | Final Execution Roadmap | **COMPLETE** | `AUDIT/FINAL-ROADMAP.md` | **Awaiting implementation approval** |
+| Phase 5 | Final Execution Roadmap | **COMPLETE** | `AUDIT/FINAL-ROADMAP.md` | **Implementation in progress** |
+
+## Wave 1 (P0) — Checkpoint Commit 1 (`aec7ded`)
+**Status:** COMPLETE — All 5 tasks executed, verified, committed
+- **T1** `WF-1` Dec 1 billing period boundary filter (4 queries in `reports.ts`) + test count sync
+- **T3** `WF-4` Agreement edit lock, double `৳৳`, `step=100→1`, `NaN` fix (`AgreementsPage.tsx`)
+- **T4** `WF-3` WhatsApp log-after-open, fallback anchor, "Open WhatsApp" label (`InvoicesPage.tsx`)
+- **T5** Dead Settings toggles removed, Dark Mode wired, real Org name, Expense Unit dropdown wired
+- **T2** `PLAN.md` 6 Level 1 answers, `README.md` 13 screenshot pairs + 45 tests, `DEMO_SCRIPT.md` 7-min 6-beat, both slide decks synced
+
+**Quality Gates:** `typecheck` ✅ 0 errors, `lint` ✅ 0 errors (51 warnings), `build` ✅, `test` ✅ 45/45 (+3 new regression tests)
+
+**Files:** 56 files changed (6 source, 1 component, 4 tests, 9 docs, 13 light + 13 dark screenshots, 10 audit docs)
 
 ## Completed Project Work (Do Not Repeat)
 Verified from Git history (`45357af`..`c5989d2`) and `DEVLOG.md` (exact test/UI behavior to be verified in Phases 1–3):
