@@ -263,22 +263,22 @@ export function ReportsPage() {
       {/* Date Range & Filters */}
       <div className="toolbar">
         <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="form-group">
+          <div className="form-group min-w-0">
             <label htmlFor="startDate" className="label">From</label>
             <input id="startDate" type="date" className="input" value={dateRange.startDate} onChange={(e: Event) => setDateRange((prev) => ({ ...prev, startDate: (e.currentTarget as HTMLInputElement).value }))} />
           </div>
-          <div className="form-group">
+          <div className="form-group min-w-0">
             <label htmlFor="endDate" className="label">To</label>
             <input id="endDate" type="date" className="input" value={dateRange.endDate} onChange={(e: Event) => setDateRange((prev) => ({ ...prev, endDate: (e.currentTarget as HTMLInputElement).value }))} />
           </div>
-          <div className="form-group">
+          <div className="form-group min-w-0">
             <label htmlFor="propertyId" className="label">Property</label>
             <select id="propertyId" className="input" value={filters.propertyId} onChange={(e: Event) => setFilters({ ...filters, propertyId: (e.currentTarget as HTMLSelectElement).value })}>
               <option value="">All properties</option>
               {properties.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           </div>
-          <div className="form-group">
+          <div className="form-group min-w-0">
             <label htmlFor="ownerId" className="label">Owner</label>
             <select id="ownerId" className="input" value={filters.ownerId} onChange={(e: Event) => setFilters({ ...filters, ownerId: (e.currentTarget as HTMLSelectElement).value })}>
               <option value="">All owners</option>

@@ -127,7 +127,7 @@ export function TenantsPage() {
       {/* Filters */}
       <div className="toolbar">
         <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="form-group">
+          <div className="form-group min-w-0">
             <label htmlFor="status" className="label">Status</label>
             <select id="status" className="input" value={filters.status} onChange={(e: Event) => setFilters({ ...filters, status: (e.currentTarget as HTMLSelectElement).value })}>
               <option value="">All statuses</option>
@@ -136,7 +136,7 @@ export function TenantsPage() {
               <option value="moved_out">Moved out</option>
             </select>
           </div>
-          <div className="form-group">
+          <div className="form-group min-w-0">
             <label htmlFor="search" className="label">Search</label>
             <input id="search" type="text" className="input" placeholder="Name, phone or email" value={filters.search} onChange={(e: Event) => setFilters({ ...filters, search: (e.currentTarget as HTMLInputElement).value })} />
           </div>

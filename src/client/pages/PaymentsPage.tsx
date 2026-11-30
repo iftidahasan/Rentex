@@ -190,14 +190,14 @@ export function PaymentsPage() {
       {/* Filters */}
       <div className="toolbar">
         <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="form-group mb-0">
+          <div className="form-group mb-0 min-w-0">
             <label htmlFor="filterTenantId" className="label">Tenant</label>
             <select id="filterTenantId" className="input" value={filters.tenantId} onChange={(e: Event) => setFilters({ ...filters, tenantId: (e.currentTarget as HTMLSelectElement).value })}>
               <option value="">All tenants</option>
               {tenants.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
           </div>
-          <div className="form-group mb-0">
+          <div className="form-group mb-0 min-w-0">
             <label htmlFor="filterStatus" className="label">Status</label>
             <select id="filterStatus" className="input" value={filters.status} onChange={(e: Event) => setFilters({ ...filters, status: (e.currentTarget as HTMLSelectElement).value })}>
               <option value="">All statuses</option>
@@ -205,11 +205,11 @@ export function PaymentsPage() {
               <option value="reversed">Reversed</option>
             </select>
           </div>
-          <div className="form-group mb-0">
+          <div className="form-group mb-0 min-w-0">
             <label htmlFor="filterStartDate" className="label">From</label>
             <input id="filterStartDate" type="date" className="input" value={filters.startDate} onChange={(e: Event) => setFilters({ ...filters, startDate: (e.currentTarget as HTMLInputElement).value })} />
           </div>
-          <div className="form-group mb-0">
+          <div className="form-group mb-0 min-w-0">
             <label htmlFor="filterEndDate" className="label">To</label>
             <input id="filterEndDate" type="date" className="input" value={filters.endDate} onChange={(e: Event) => setFilters({ ...filters, endDate: (e.currentTarget as HTMLInputElement).value })} />
           </div>

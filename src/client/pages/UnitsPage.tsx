@@ -207,7 +207,7 @@ export function UnitsPage() {
       {/* Filters */}
       <div className="toolbar">
         <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="form-group mb-0">
+          <div className="form-group mb-0 min-w-0">
             <label htmlFor="status" className="label">Status</label>
             <select id="status" className="input" value={filters.status} onChange={(e: Event) => setFilters({ ...filters, status: (e.currentTarget as HTMLSelectElement).value })}>
               <option value="">All statuses</option>
@@ -216,7 +216,7 @@ export function UnitsPage() {
               <option value="maintenance">Maintenance</option>
             </select>
           </div>
-          <div className="form-group mb-0">
+          <div className="form-group mb-0 min-w-0">
             <label htmlFor="property" className="label">Property</label>
             <select id="property" className="input" value={filters.propertyId} onChange={(e: Event) => setFilters({ ...filters, propertyId: (e.currentTarget as HTMLSelectElement).value, buildingId: '', floorId: '' })}>
               <option value="">All properties</option>
@@ -225,7 +225,7 @@ export function UnitsPage() {
               ))}
             </select>
           </div>
-          <div className="form-group mb-0">
+          <div className="form-group mb-0 min-w-0">
             <label htmlFor="building" className="label">Building</label>
             <select id="building" className="input" value={filters.buildingId} onChange={(e: Event) => setFilters({ ...filters, buildingId: (e.currentTarget as HTMLSelectElement).value, floorId: '' })}>
               <option value="">All buildings</option>
@@ -234,7 +234,7 @@ export function UnitsPage() {
               ))}
             </select>
           </div>
-          <div className="form-group mb-0">
+          <div className="form-group mb-0 min-w-0">
             <label htmlFor="floor" className="label">Floor</label>
             <select id="floor" className="input" value={filters.floorId} onChange={(e: Event) => setFilters({ ...filters, floorId: (e.currentTarget as HTMLSelectElement).value })}>
               <option value="">All floors</option>

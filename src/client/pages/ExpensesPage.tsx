@@ -196,25 +196,25 @@ export function ExpensesPage() {
       {/* Filters */}
       <div className="toolbar">
         <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="form-group">
+          <div className="form-group min-w-0">
             <label htmlFor="propertyId" className="label">Property</label>
             <select id="propertyId" className="input" value={filters.propertyId} onChange={(e: Event) => setFilters({ ...filters, propertyId: (e.currentTarget as HTMLSelectElement).value })}>
               <option value="">All properties</option>
               {properties.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           </div>
-          <div className="form-group">
+          <div className="form-group min-w-0">
             <label htmlFor="categoryId" className="label">Category</label>
             <select id="categoryId" className="input" value={filters.categoryId} onChange={(e: Event) => setFilters({ ...filters, categoryId: (e.currentTarget as HTMLSelectElement).value })}>
               <option value="">All categories</option>
               {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </div>
-          <div className="form-group">
+          <div className="form-group min-w-0">
             <label htmlFor="startDate" className="label">From</label>
             <input id="startDate" type="date" className="input" value={filters.startDate} onChange={(e: Event) => setFilters({ ...filters, startDate: (e.currentTarget as HTMLInputElement).value })} />
           </div>
-          <div className="form-group">
+          <div className="form-group min-w-0">
             <label htmlFor="endDate" className="label">To</label>
             <input id="endDate" type="date" className="input" value={filters.endDate} onChange={(e: Event) => setFilters({ ...filters, endDate: (e.currentTarget as HTMLInputElement).value })} />
           </div>

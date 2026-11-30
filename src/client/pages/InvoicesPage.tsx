@@ -309,7 +309,7 @@ export function InvoicesPage() {
       {/* Filters */}
       <div className="toolbar">
         <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="form-group mb-0">
+          <div className="form-group mb-0 min-w-0">
             <label htmlFor="status" className="label">Status</label>
             <select id="status" className="input" value={filters.status} onChange={(e: Event) => setFilters({ ...filters, status: (e.currentTarget as HTMLSelectElement).value })}>
               <option value="">All Statuses</option>
@@ -321,11 +321,11 @@ export function InvoicesPage() {
               <option value="void">Void</option>
             </select>
           </div>
-          <div className="form-group mb-0">
+          <div className="form-group mb-0 min-w-0">
             <label htmlFor="startDate" className="label">From</label>
             <input id="startDate" type="date" className="input" value={filters.startDate} onChange={(e: Event) => setFilters({ ...filters, startDate: (e.currentTarget as HTMLInputElement).value })} />
           </div>
-          <div className="form-group mb-0">
+          <div className="form-group mb-0 min-w-0">
             <label htmlFor="endDate" className="label">To</label>
             <input id="endDate" type="date" className="input" value={filters.endDate} onChange={(e: Event) => setFilters({ ...filters, endDate: (e.currentTarget as HTMLInputElement).value })} />
           </div>
