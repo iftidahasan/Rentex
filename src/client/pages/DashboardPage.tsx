@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'preact/hooks';
+import { useState, useEffect, useMemo } from 'preact/hooks';
 import { reportApi } from '../utils/api';
 import {
   formatCurrency,
@@ -9,45 +9,23 @@ import {
 } from '../../shared/utils';
 import { showToast } from '../components/Toaster';
 import { PageSkeleton } from '../components/LoadingSpinner';
+import { Modal } from '../components/Modal';
 
-interface DashboardMetrics {
+interface KPIs {
   totalProperties: number;
   totalBuildings: number;
   totalUnits: number;
   occupiedUnits: number;
   vacantUnits: number;
+  maintenanceUnits: number;
   occupancyRate: number;
+  collectionRate: number;
   rentExpected: number;
   rentBilled: number;
   paymentsCollected: number;
   outstandingBalance: number;
   expenses: number;
   netOperatingIncome: number;
-}
-
-interface ActivityItem {
-  id: string;
-  kind: 'payment' | 'expense';
-  title: string;
-  subtitle: string;
-  amount_paisa: number;
-  event_date: string;
-  status: string;
-}
-
-interface DueInvoice {
-  id: string;
-  billing_period_start: string;
-  due_date: string;
-  total_paisa: number;
-  paid_paisa: number;
-  outstanding_paisa: number;
-  status: string;
-  tenant_name: string;
-  tenant_phone: string;
-  unit_number: string;
-  building_name: string;
-  property_name: string;
 }
 
 interface MonthlyTrendItem {
@@ -64,7 +42,94 @@ interface PropertyBreakdownItem {
   property_type: string;
   total_units: number;
   occupied_units: number;
+  vacant_units: number;
+  maintenance_units: number;
   active_monthly_rent_paisa: number;
+}
+
+interface Unit {
+  id: string;
+  unit_number: string;
+  unit_type: string;
+  monthly_rent_paisa: number;
+  security_deposit_paisa: number;
+  occupancy_status: 'vacant' | 'occupied' | 'maintenance';
+  floor_id: string;
+  floor_label: string;
+  floor_order: number;
+  building_id: string;
+  building_name: string;
+  property_id: string;
+  property_name: string;
+  tenant_id: string | null;
+  tenant_name: string | null;
+  tenant_phone: string | null;
+  agreement_id: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  rent_due_day: number | null;
+  has_overdue: number;
+}
+
+interface FilterOption {
+  id: string;
+  name: string;
+  property_id?: string;
+  building_id?: string;
+  building_name?: string;
+}
+
+interface Filters {
+  propertyId: string;
+  buildingId: string;
+  floorId: string;
+}
+
+interface OverdueInvoice {
+  id: string;
+  due_date: string;
+  total_paisa: number;
+  status: string;
+  paid_paisa: number;
+  outstanding_paisa: number;
+  tenant_name: string;
+  tenant_phone: string;
+  unit_number: string;
+  building_name: string;
+  property_name: string;
+  rent_due_day: number;
+}
+
+interface ExpiringAgreement {
+  id: string;
+  end_date: string;
+  monthly_rent_paisa: number;
+  tenant_name: string;
+  tenant_phone: string;
+  unit_number: string;
+  building_name: string;
+  property_name: string;
+}
+
+interface Alerts {
+  overdueInvoices: OverdueInvoice[];
+  expiringAgreements: ExpiringAgreement[];
+  vacantUnits: number;
+}
+
+interface CombinedDashboardResponse {
+  kpis: KPIs;
+  monthlyTrend: MonthlyTrendItem[];
+  propertyBreakdown: PropertyBreakdownItem[];
+  units: Unit[];
+  filters: {
+    properties: FilterOption[];
+    buildings: FilterOption[];
+    floors: FilterOption[];
+    applied: Filters;
+  };
+  alerts: Alerts;
+  period: { startDate: string; endDate: string };
 }
 
 function initials(name: string) {
@@ -98,27 +163,37 @@ function statusTone(status: string) {
 }
 
 export function DashboardPage() {
-  const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
-  const [recentActivity, setRecentActivity] = useState<ActivityItem[]>([]);
-  const [dueInvoices, setDueInvoices] = useState<DueInvoice[]>([]);
-  const [monthlyTrend, setMonthlyTrend] = useState<MonthlyTrendItem[]>([]);
-  const [propertyBreakdown, setPropertyBreakdown] = useState<PropertyBreakdownItem[]>([]);
+  const [data, setData] = useState<CombinedDashboardResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [dateRange, setDateRange] = useState({
     startDate: getDhakaDaysAgo(30),
     endDate: getCurrentDateInDhaka(),
   });
+  const [filters, setFilters] = useState<Filters>({
+    propertyId: '',
+    buildingId: '',
+    floorId: '',
+  });
+  const [selectedUnit, setSelectedUnit] = useState<Unit | null>(null);
+  const [showUnitDrawer, setShowUnitDrawer] = useState(false);
 
-  const loadMetrics = async () => {
+  const loadData = async () => {
     try {
       setLoading(true);
-      const response = await reportApi.getDashboardMetrics(dateRange.startDate, dateRange.endDate);
+      const response = await reportApi.getCombinedDashboard({
+        ...filters,
+        startDate: dateRange.startDate,
+        endDate: dateRange.endDate,
+      });
       if (response.success && response.data) {
-        setMetrics(response.data.metrics);
-        setRecentActivity(response.data.recentActivity || []);
-        setDueInvoices(response.data.dueInvoices || []);
-        setMonthlyTrend(response.data.monthlyTrend || []);
-        setPropertyBreakdown(response.data.propertyBreakdown || []);
+        setData(response.data);
+        // Sync applied filters
+        setFilters(prev => ({
+          ...prev,
+          propertyId: response.data.filters.applied.propertyId || '',
+          buildingId: response.data.filters.applied.buildingId || '',
+          floorId: response.data.filters.applied.floorId || '',
+        }));
       }
     } catch (error: any) {
       showToast({ type: 'error', title: 'Failed to load dashboard', message: error.message });
@@ -128,25 +203,79 @@ export function DashboardPage() {
   };
 
   useEffect(() => {
-    loadMetrics();
-  }, [dateRange.startDate, dateRange.endDate]);
+    loadData();
+  }, [dateRange.startDate, dateRange.endDate, filters.propertyId, filters.buildingId, filters.floorId]);
+
+  const handleFilterChange = (key: keyof Filters, value: string) => {
+    setFilters(prev => {
+      const next = { ...prev, [key]: value };
+      if (key === 'propertyId') {
+        next.buildingId = '';
+        next.floorId = '';
+      } else if (key === 'buildingId') {
+        next.floorId = '';
+      }
+      return next;
+    });
+  };
+
+  const handleResetFilters = () => {
+    setFilters({ propertyId: '', buildingId: '', floorId: '' });
+  };
+
+  const openUnitDrawer = (unit: Unit) => {
+    setSelectedUnit(unit);
+    setShowUnitDrawer(true);
+  };
+
+  const visibleBuildings = filters.propertyId
+    ? data?.filters.buildings.filter(b => b.property_id === filters.propertyId) ?? []
+    : data?.filters.buildings ?? [];
+
+  const visibleFloors = filters.buildingId
+    ? data?.filters.floors.filter(f => f.building_id === filters.buildingId) ?? []
+    : filters.propertyId
+      ? data?.filters.floors.filter(f => f.property_id === filters.propertyId) ?? []
+      : data?.filters.floors ?? [];
+
+  const hasActiveFilters = filters.propertyId || filters.buildingId || filters.floorId;
+
+  // Group units by floor for floor-wise grid
+  const unitsByFloor = useMemo(() => {
+    if (!data?.units) return new Map<string, Unit[]>();
+    const map = new Map<string, Unit[]>();
+    for (const unit of data.units) {
+      const key = `${unit.floor_id}|${unit.floor_label}|${unit.building_name}|${unit.floor_order}`;
+      if (!map.has(key)) map.set(key, []);
+      map.get(key)!.push(unit);
+    }
+    // Sort floors by building, then floor_order
+    return new Map([...map.entries()].sort((a, b) => {
+      const aOrder = a[1][0].floor_order;
+      const bOrder = b[1][0].floor_order;
+      const aBuilding = a[1][0].building_name;
+      const bBuilding = b[1][0].building_name;
+      if (aBuilding !== bBuilding) return aBuilding.localeCompare(bBuilding);
+      return aOrder - bOrder;
+    }));
+  }, [data?.units]);
 
   const maxTrendValue = Math.max(
     1,
-    ...monthlyTrend.map((m) => Math.max(m.billed, m.collected, m.expenses))
+    ...(data?.monthlyTrend.map(m => Math.max(m.billed, m.collected, m.expenses)) ?? [1])
   );
-
-  const collectionRate = metrics && metrics.rentBilled > 0
-    ? Math.min(100, Math.round((metrics.paymentsCollected / metrics.rentBilled) * 100))
-    : 0;
 
   if (loading) {
     return <PageSkeleton variant="dashboard" />;
   }
 
+  const kpis = data?.kpis;
+  const occupancyRate = kpis?.occupancyRate ?? 0;
+  const collectionRate = kpis?.collectionRate ?? 0;
+
   return (
     <div className="space-y-6">
-      {/* Page header */}
+      {/* Page Header */}
       <div className="page-header">
         <div>
           <h1 className="page-title">Portfolio overview</h1>
@@ -155,109 +284,103 @@ export function DashboardPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 rounded-lg border border-ink-200 bg-white p-1 shadow-xs dark:border-ink-800 dark:bg-ink-900">
-          <span className="hidden pl-2 text-[11px] font-semibold uppercase tracking-wider text-ink-400 sm:inline">
-            Period
-          </span>
-          <input
-            id="dashStartDate"
-            type="date"
-            aria-label="From date"
-            className="input input-sm w-[132px] border-0 bg-transparent px-2 shadow-none focus:ring-0 dark:bg-transparent"
-            value={dateRange.startDate}
-            onChange={(e: Event) => setDateRange((prev) => ({ ...prev, startDate: (e.currentTarget as HTMLInputElement).value }))}
-          />
-          <span className="text-ink-300 dark:text-ink-600">—</span>
-          <input
-            id="dashEndDate"
-            type="date"
-            aria-label="To date"
-            className="input input-sm w-[132px] border-0 bg-transparent px-2 shadow-none focus:ring-0 dark:bg-transparent"
-            value={dateRange.endDate}
-            onChange={(e: Event) => setDateRange((prev) => ({ ...prev, endDate: (e.currentTarget as HTMLInputElement).value }))}
-          />
-        </div>
-      </div>
-
-      {/* Primary KPIs */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="stat-card">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="stat-label">Collected</p>
-              <p className="stat-value">{formatCurrency(metrics?.paymentsCollected ?? 0)}</p>
-            </div>
-            <span className="stat-icon"><WalletIcon /></span>
-          </div>
-          <div className="mt-3">
-            <div className="progress">
-              <div className="progress-bar" style={{ width: `${collectionRate}%` }} />
-            </div>
-            <p className="stat-hint">{collectionRate}% of {formatCompactCurrency(metrics?.rentBilled ?? 0)} billed</p>
-          </div>
-        </div>
-
-        <div className="stat-card">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="stat-label">Outstanding dues</p>
-              <p className={`stat-value ${(metrics?.outstandingBalance ?? 0) > 0 ? 'text-amber-700 dark:text-amber-400' : ''}`}>
-                {formatCurrency(metrics?.outstandingBalance ?? 0)}
-              </p>
-            </div>
-            <span className={`stat-icon ${(metrics?.outstandingBalance ?? 0) > 0 ? 'bg-amber-50 text-amber-600 ring-amber-600/15 dark:bg-amber-500/10 dark:text-amber-400 dark:ring-amber-400/20' : ''}`}>
-              <AlertIcon />
+        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+          <div className="flex items-center gap-2 rounded-lg border border-ink-200 bg-white p-1 shadow-xs dark:border-ink-800 dark:bg-ink-900">
+            <span className="hidden pl-2 text-[11px] font-semibold uppercase tracking-wider text-ink-400 sm:inline">
+              Period
             </span>
+            <input
+              id="dashStartDate"
+              type="date"
+              aria-label="From date"
+              className="input input-sm w-[132px] border-0 bg-transparent px-2 shadow-none focus:ring-0 dark:bg-transparent"
+              value={dateRange.startDate}
+              onChange={(e: Event) => setDateRange(prev => ({ ...prev, startDate: (e.currentTarget as HTMLInputElement).value }))}
+            />
+            <span className="text-ink-300 dark:text-ink-600">—</span>
+            <input
+              id="dashEndDate"
+              type="date"
+              aria-label="To date"
+              className="input input-sm w-[132px] border-0 bg-transparent px-2 shadow-none focus:ring-0 dark:bg-transparent"
+              value={dateRange.endDate}
+              onChange={(e: Event) => setDateRange(prev => ({ ...prev, endDate: (e.currentTarget as HTMLInputElement).value }))}
+            />
           </div>
-          <p className="stat-hint mt-3">
-            {dueInvoices.length > 0 ? `${dueInvoices.length} open invoice${dueInvoices.length === 1 ? '' : 's'} to follow up` : 'All issued invoices settled'}
-          </p>
-        </div>
 
-        <div className="stat-card">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="stat-label">Occupancy</p>
-              <p className="stat-value">{(metrics?.occupancyRate ?? 0).toFixed(1)}%</p>
-            </div>
-            <span className="stat-icon"><GridIcon /></span>
-          </div>
-          <p className="stat-hint mt-3">
-            {metrics?.occupiedUnits ?? 0} occupied · {metrics?.vacantUnits ?? 0} vacant of {metrics?.totalUnits ?? 0} units
-          </p>
-        </div>
-
-        <div className="stat-card">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="stat-label">Net operating cash</p>
-              <p className={`stat-value ${(metrics?.netOperatingIncome ?? 0) < 0 ? 'text-red-600 dark:text-red-400' : ''}`}>
-                {formatCurrency(metrics?.netOperatingIncome ?? 0)}
-              </p>
-            </div>
-            <span className="stat-icon"><TrendIcon /></span>
-          </div>
-          <p className="stat-hint mt-3">Collected minus recorded expenses</p>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              className="btn-secondary self-start sm:self-auto"
+            >
+              <ResetIcon /> Clear filters
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Secondary metrics */}
+      {/* Primary KPIs - 5 cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <StatCard
+          label="Properties"
+          value={kpis?.totalProperties ?? 0}
+          icon={BuildingIcon}
+          color="bg-blue-500"
+        />
+        <StatCard
+          label="Buildings"
+          value={kpis?.totalBuildings ?? 0}
+          icon={BuildingIcon}
+          color="bg-indigo-500"
+        />
+        <StatCard
+          label="Total Units"
+          value={kpis?.totalUnits ?? 0}
+          icon={GridIcon}
+          color="bg-brand-600"
+        />
+        <StatCard
+          label="Occupied"
+          value={kpis?.occupiedUnits ?? 0}
+          icon={OccupiedIcon}
+          color="bg-emerald-500"
+          trend={`${occupancyRate.toFixed(1)}% occupancy`}
+        />
+        <StatCard
+          label="Vacant"
+          value={kpis?.vacantUnits ?? 0}
+          icon={VacantIcon}
+          color="bg-amber-500"
+          trend={kpis?.maintenanceUnits ? `${kpis.maintenanceUnits} maintenance` : undefined}
+        />
+      </div>
+
+      {/* Secondary Metrics Strip */}
       <div className="grid grid-cols-2 divide-y divide-ink-200 overflow-hidden rounded-xl border border-ink-200/90 bg-white shadow-card dark:divide-ink-800 dark:border-ink-800 dark:bg-ink-900 sm:grid-cols-4 sm:divide-y-0 sm:divide-x">
-        {[
-          { label: 'Rent billed', value: formatCurrency(metrics?.rentBilled ?? 0), hint: 'In selected period' },
-          { label: 'Monthly run rate', value: formatCurrency(metrics?.rentExpected ?? 0), hint: 'Active agreements' },
-          { label: 'Portfolio', value: `${metrics?.totalProperties ?? 0} properties`, hint: `${metrics?.totalBuildings ?? 0} buildings · ${metrics?.totalUnits ?? 0} units` },
-          { label: 'Expenses', value: formatCurrency(metrics?.expenses ?? 0), hint: 'Recorded operating spend' },
-        ].map((item) => (
-          <div key={item.label} className="px-4 py-3.5">
-            <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-ink-400 dark:text-ink-500">{item.label}</p>
-            <p className="mt-1 truncate text-[15px] font-semibold tabular-nums text-ink-900 dark:text-white">{item.value}</p>
-            <p className="mt-0.5 truncate text-[11.5px] text-ink-400 dark:text-ink-500">{item.hint}</p>
-          </div>
-        ))}
+        <div className="px-4 py-3.5">
+          <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-ink-400 dark:text-ink-500">Rent billed</p>
+          <p className="mt-1 truncate text-[15px] font-semibold tabular-nums text-ink-900 dark:text-white">{formatCurrency(kpis?.rentBilled ?? 0)}</p>
+          <p className="mt-0.5 truncate text-[11.5px] text-ink-400 dark:text-ink-500">In selected period</p>
+        </div>
+        <div className="px-4 py-3.5">
+          <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-ink-400 dark:text-ink-500">Monthly run rate</p>
+          <p className="mt-1 truncate text-[15px] font-semibold tabular-nums text-ink-900 dark:text-white">{formatCurrency(kpis?.rentExpected ?? 0)}</p>
+          <p className="mt-0.5 truncate text-[11.5px] text-ink-400 dark:text-ink-500">Active agreements</p>
+        </div>
+        <div className="px-4 py-3.5">
+          <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-ink-400 dark:text-ink-500">Collection rate</p>
+          <p className="mt-1 truncate text-[15px] font-semibold tabular-nums text-ink-900 dark:text-white">{collectionRate}%</p>
+          <p className="mt-0.5 truncate text-[11.5px] text-ink-400 dark:text-ink-500">Of billed amount</p>
+        </div>
+        <div className="px-4 py-3.5">
+          <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-ink-400 dark:text-ink-500">Net operating cash</p>
+          <p className="mt-1 truncate text-[15px] font-semibold tabular-nums text-ink-900 dark:text-white">{formatCurrency(kpis?.netOperatingIncome ?? 0)}</p>
+          <p className="mt-0.5 truncate text-[11.5px] text-ink-400 dark:text-ink-500">Collected minus expenses</p>
+        </div>
       </div>
 
-      {/* Chart + occupancy */}
+      {/* Charts Row: Billed vs Collected + Occupancy Donut */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <div className="card lg:col-span-2">
           <div className="card-header">
@@ -275,7 +398,7 @@ export function DashboardPage() {
             </div>
           </div>
           <div className="card-body pt-5">
-            {monthlyTrend.length === 0 ? (
+            {data?.monthlyTrend.length === 0 ? (
               <p className="py-16 text-center text-[13px] text-ink-500 dark:text-ink-400">No billing history yet.</p>
             ) : (
               <div className="relative h-[196px] pl-11">
@@ -293,7 +416,7 @@ export function DashboardPage() {
                 </div>
                 {/* Bars */}
                 <div className="relative flex h-full items-end gap-1 sm:gap-2">
-                  {monthlyTrend.map((m) => {
+                  {data?.monthlyTrend.map((m) => {
                     const billedPct = Math.max(2, Math.round((m.billed / maxTrendValue) * 100));
                     const collectedPct = Math.max(2, Math.round((m.collected / maxTrendValue) * 100));
                     return (
@@ -328,7 +451,7 @@ export function DashboardPage() {
               <h2 className="card-title">Occupancy</h2>
               <p className="card-subtitle">Across all properties</p>
             </div>
-            <a href="/properties" className="btn-link">Manage</a>
+            <a href="/occupancy" className="btn-link">Explore</a>
           </div>
           <div className="card-body">
             <div className="flex items-center gap-5">
@@ -342,13 +465,13 @@ export function DashboardPage() {
                     fill="none"
                     strokeWidth="8"
                     strokeLinecap="round"
-                    strokeDasharray={`${(2 * Math.PI * 40 * (metrics?.occupancyRate ?? 0)) / 100} ${2 * Math.PI * 40}`}
+                    strokeDasharray={`${(2 * Math.PI * 40 * occupancyRate) / 100} ${2 * Math.PI * 40}`}
                     className="stroke-brand-600 transition-all duration-500 dark:stroke-brand-500"
                   />
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center">
                   <span className="text-[20px] font-semibold tabular-nums leading-6 text-ink-900 dark:text-white">
-                    {(metrics?.occupancyRate ?? 0).toFixed(0)}%
+                    {occupancyRate.toFixed(0)}%
                   </span>
                   <span className="text-[10px] uppercase tracking-wider text-ink-400">occupied</span>
                 </div>
@@ -356,28 +479,34 @@ export function DashboardPage() {
               <div className="min-w-0 flex-1 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[12.5px] text-ink-500 dark:text-ink-400">Occupied</span>
-                  <span className="text-[12.5px] font-medium tabular-nums text-ink-900 dark:text-white">{metrics?.occupiedUnits ?? 0}</span>
+                  <span className="text-[12.5px] font-medium tabular-nums text-ink-900 dark:text-white">{kpis?.occupiedUnits ?? 0}</span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[12.5px] text-ink-500 dark:text-ink-400">Vacant</span>
-                  <span className="text-[12.5px] font-medium tabular-nums text-ink-900 dark:text-white">{metrics?.vacantUnits ?? 0}</span>
+                  <span className="text-[12.5px] font-medium tabular-nums text-ink-900 dark:text-white">{kpis?.vacantUnits ?? 0}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[12.5px] text-ink-500 dark:text-ink-400">Maintenance</span>
+                  <span className="text-[12.5px] font-medium tabular-nums text-ink-900 dark:text-white">{kpis?.maintenanceUnits ?? 0}</span>
                 </div>
                 <div className="flex items-center justify-between gap-2 border-t border-ink-100 pt-2.5 dark:border-ink-800">
                   <span className="text-[12.5px] text-ink-500 dark:text-ink-400">Total units</span>
-                  <span className="text-[12.5px] font-medium tabular-nums text-ink-900 dark:text-white">{metrics?.totalUnits ?? 0}</span>
+                  <span className="text-[12.5px] font-medium tabular-nums text-ink-900 dark:text-white">{kpis?.totalUnits ?? 0}</span>
                 </div>
               </div>
             </div>
 
             <div className="mt-5 space-y-3.5">
-              {propertyBreakdown.slice(0, 4).map((prop) => {
-                const pct = prop.total_units > 0 ? Math.round((prop.occupied_units / prop.total_units) * 100) : 0;
+              {data?.propertyBreakdown.slice(0, 4).map((prop) => {
+                const total = prop.total_units;
+                const occupied = prop.occupied_units;
+                const pct = total > 0 ? Math.round((occupied / total) * 100) : 0;
                 return (
                   <div key={prop.id}>
                     <div className="mb-1.5 flex items-baseline justify-between gap-2">
                       <span className="truncate text-[12.5px] font-medium text-ink-800 dark:text-ink-200">{prop.name}</span>
                       <span className="flex-shrink-0 text-[11px] tabular-nums text-ink-400">
-                        {prop.occupied_units}/{prop.total_units} · {pct}%
+                        {occupied}/{total} · {pct}%
                       </span>
                     </div>
                     <div className="progress">
@@ -386,7 +515,7 @@ export function DashboardPage() {
                   </div>
                 );
               })}
-              {propertyBreakdown.length === 0 && (
+              {data?.propertyBreakdown.length === 0 && (
                 <p className="py-4 text-center text-[12.5px] text-ink-500 dark:text-ink-400">No properties added yet.</p>
               )}
             </div>
@@ -394,114 +523,641 @@ export function DashboardPage() {
         </div>
       </div>
 
-      {/* Follow-up + activity */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <div className="card overflow-hidden">
+      {/* Property/Building Selector Toolbar */}
+      <div className="toolbar">
+        <div className="flex-1">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="form-group mb-0">
+              <label htmlFor="dashProperty" className="label">Property</label>
+              <select
+                id="dashProperty"
+                className="input"
+                value={filters.propertyId}
+                onChange={(e: Event) => handleFilterChange('propertyId', (e.currentTarget as HTMLSelectElement).value)}
+              >
+                <option value="">All properties</option>
+                {data?.filters.properties.map(p => (
+                  <option key={p.id} value={p.id}>{p.name}</option>
+                ))}
+              </select>
+            </div>
+            <div className="form-group mb-0">
+              <label htmlFor="dashBuilding" className="label">Building</label>
+              <select
+                id="dashBuilding"
+                className="input"
+                value={filters.buildingId}
+                onChange={(e: Event) => handleFilterChange('buildingId', (e.currentTarget as HTMLSelectElement).value)}
+                disabled={visibleBuildings.length === 0}
+              >
+                <option value="">All buildings</option>
+                {visibleBuildings.map(b => (
+                  <option key={b.id} value={b.id}>{b.name}</option>
+                ))}
+              </select>
+            </div>
+            <div className="form-group mb-0">
+              <label htmlFor="dashFloor" className="label">Floor</label>
+              <select
+                id="dashFloor"
+                className="input"
+                value={filters.floorId}
+                onChange={(e: Event) => handleFilterChange('floorId', (e.currentTarget as HTMLSelectElement).value)}
+                disabled={visibleFloors.length === 0}
+              >
+                <option value="">All floors</option>
+                {visibleFloors.map(f => (
+                  <option key={f.id} value={f.id}>{f.building_name} - {f.name}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </div>
+        <div className="flex items-center justify-end pb-1.5 pl-1 text-[12px] text-ink-500 dark:text-ink-400">
+          {data?.units.length ?? 0} unit{data?.units.length === 1 ? '' : 's'}
+        </div>
+      </div>
+
+      {/* Floor-wise Unit Grid */}
+      <div className="card">
+        <div className="card-header flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <h2 className="card-title">Units <span className="ml-1 text-ink-400">({data?.units.length ?? 0})</span></h2>
+          <div className="flex items-center gap-3 text-[11.5px] text-ink-500 dark:text-ink-400 flex-wrap">
+            <LegendItem color="bg-emerald-500" label="Available" />
+            <LegendItem color="bg-brand-600" label="Occupied" />
+            <LegendItem color="bg-amber-500" label="Maintenance" />
+            <LegendItem color="bg-red-500" label="Overdue" />
+          </div>
+        </div>
+        {data?.units.length === 0 ? (
+          <div className="p-12 text-center">
+            <p className="text-[13px] font-medium text-ink-700 dark:text-ink-200">No units found</p>
+            <p className="mt-1 text-[12px] text-ink-500 dark:text-ink-400">
+              {hasActiveFilters ? 'Try adjusting your filters to see more units.' : 'No rental units have been added yet.'}
+            </p>
+          </div>
+        ) : (
+          <div className="p-4">
+            <div className="space-y-5">
+              {Array.from(unitsByFloor.entries()).map(([floorKey, floorUnits]) => {
+                const [, floorLabel, buildingName] = floorKey.split('|');
+                const occupiedCount = floorUnits.filter(u => u.occupancy_status === 'occupied').length;
+                const vacantCount = floorUnits.filter(u => u.occupancy_status === 'vacant').length;
+                const maintenanceCount = floorUnits.filter(u => u.occupancy_status === 'maintenance').length;
+                const overdueCount = floorUnits.filter(u => u.has_overdue).length;
+
+                return (
+                  <div key={floorKey} className="space-y-3">
+                    <div className="flex items-center justify-between px-1">
+                      <div className="flex items-center gap-3">
+                        <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-400 dark:text-ink-500">
+                          {buildingName} · {floorLabel}
+                        </span>
+                        <div className="flex items-center gap-2 text-[11px]">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
+                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> {vacantCount}
+                          </span>
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">
+                            <span className="h-1.5 w-1.5 rounded-full bg-brand-500" /> {occupiedCount}
+                          </span>
+                          {maintenanceCount > 0 && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
+                              <span className="h-1.5 w-1.5 rounded-full bg-amber-500" /> {maintenanceCount}
+                            </span>
+                          )}
+                          {overdueCount > 0 && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300">
+                              <span className="h-1.5 w-1.5 rounded-full bg-red-500" /> {overdueCount}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+                      {floorUnits.map(unit => (
+                        <UnitCard key={unit.id} unit={unit} onClick={() => openUnitDrawer(unit)} />
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Occupancy by Property Table + Alerts */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+        <div className="card lg:col-span-2">
           <div className="card-header">
             <div>
-              <h2 className="card-title">Needs follow-up</h2>
-              <p className="card-subtitle">Open dues eligible for collection or WhatsApp reminder</p>
+              <h2 className="card-title">Occupancy by property</h2>
+              <p className="card-subtitle">Unit counts and active rent per property</p>
             </div>
-            <a href="/invoices" className="btn-link flex-shrink-0">View all</a>
+            <a href="/reports" className="btn-link">Full report</a>
           </div>
-          <div className="divide-y divide-ink-100 dark:divide-ink-800">
-            {dueInvoices.slice(0, 5).map((inv) => {
-              const days = daysFromToday(inv.due_date);
-              return (
-                <div key={inv.id} className="flex items-center gap-3 px-5 py-3">
-                  <span className="avatar h-8 w-8 flex-shrink-0">{initials(inv.tenant_name)}</span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13px] font-medium text-ink-900 dark:text-white">{inv.tenant_name}</p>
-                    <p className="truncate text-[11.5px] text-ink-500 dark:text-ink-400">
-                      {inv.property_name} · {inv.unit_number}
-                      <span className="mx-1.5 text-ink-300 dark:text-ink-600">·</span>
-                      {days < 0 ? `${Math.abs(days)}d overdue` : days === 0 ? 'Due today' : `Due in ${days}d`}
-                    </p>
-                  </div>
-                  <div className="flex flex-shrink-0 flex-col items-end gap-1">
-                    <span className="text-[13px] font-semibold tabular-nums text-ink-900 dark:text-white">
-                      {formatCurrency(inv.outstanding_paisa)}
-                    </span>
-                    <span className={`${statusTone(inv.status)} capitalize`}>{inv.status}</span>
-                  </div>
-                </div>
-              );
-            })}
-            {dueInvoices.length === 0 && (
-              <div className="px-5 py-10 text-center">
-                <p className="text-[13px] font-medium text-ink-700 dark:text-ink-200">Nothing outstanding</p>
-                <p className="mt-1 text-[12px] text-ink-500 dark:text-ink-400">All issued invoices are settled.</p>
-              </div>
-            )}
+          <div className="card-body p-0">
+            <div className="table-container">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Property</th>
+                    <th className="text-right">Total</th>
+                    <th className="text-right">Occupied</th>
+                    <th className="text-right">Vacant</th>
+                    <th className="text-right">Maintenance</th>
+                    <th className="text-right">Occupancy</th>
+                    <th className="text-right">Active rent/mo</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data?.propertyBreakdown.map(prop => {
+                    const total = prop.total_units;
+                    const occupied = prop.occupied_units;
+                    const vacant = prop.vacant_units;
+                    const maintenance = prop.maintenance_units;
+                    const pct = total > 0 ? Math.round((occupied / total) * 100) : 0;
+                    return (
+                      <tr key={prop.id}>
+                        <td className="cell-primary">{prop.name}</td>
+                        <td className="money text-right">{total}</td>
+                        <td className="money text-right text-emerald-700 dark:text-emerald-400">{occupied}</td>
+                        <td className="money text-right text-amber-700 dark:text-amber-400">{vacant}</td>
+                        <td className="money text-right text-orange-700 dark:text-orange-400">{maintenance}</td>
+                        <td className="money text-right">
+                          <div className="flex items-center justify-end gap-2 w-[100px]">
+                            <div className="progress flex-1">
+                              <div className="progress-bar" style={{ width: `${pct}%` }} />
+                            </div>
+                            <span className="text-[11px] tabular-nums text-ink-500 dark:text-ink-400">{pct}%</span>
+                          </div>
+                        </td>
+                        <td className="money text-right">{formatCurrency(prop.active_monthly_rent_paisa)}</td>
+                      </tr>
+                    );
+                  })}
+                  {data?.propertyBreakdown.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="py-12 text-center text-[13px] text-ink-500 dark:text-ink-400">No properties found.</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
 
-        <div className="card overflow-hidden">
+        {/* Actionable Alerts Panel */}
+        <div className="card">
           <div className="card-header">
-            <div>
-              <h2 className="card-title">Recent activity</h2>
-              <p className="card-subtitle">Latest posted payments and recorded expenses</p>
-            </div>
-            <a href="/payments" className="btn-link flex-shrink-0">Payments</a>
+            <h2 className="card-title">Needs attention</h2>
           </div>
-          <div className="divide-y divide-ink-100 dark:divide-ink-800">
-            {recentActivity.slice(0, 5).map((item) => (
-              <div key={`${item.kind}-${item.id}`} className="flex items-center gap-3 px-5 py-3">
-                <span
-                  className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg ${
-                    item.kind === 'payment'
-                      ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400'
-                      : 'bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400'
-                  }`}
-                >
-                  {item.kind === 'payment' ? <ArrowDownIcon /> : <ArrowUpIcon />}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-medium text-ink-900 dark:text-white">{item.title}</p>
-                  <p className="truncate text-[11.5px] text-ink-500 dark:text-ink-400">
-                    {item.kind === 'payment' ? paymentMethodLabel(item.subtitle) : item.subtitle}
-                    <span className="mx-1.5 text-ink-300 dark:text-ink-600">·</span>
-                    {formatDate(item.event_date)}
-                  </p>
-                </div>
-                <span
-                  className={`flex-shrink-0 text-[13px] font-semibold tabular-nums ${
-                    item.kind === 'payment' ? 'text-emerald-700 dark:text-emerald-400' : 'text-ink-700 dark:text-ink-300'
-                  }`}
-                >
-                  {item.kind === 'payment' ? '+' : '−'}{formatCurrency(item.amount_paisa)}
-                </span>
+          <div className="card-body p-0 space-y-4">
+            {/* Overdue Rent */}
+            <div>
+              <h3 className="px-5 py-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-400 dark:text-ink-500 border-b border-ink-100 dark:border-ink-800">
+                Overdue rent ({data?.alerts.overdueInvoices.length ?? 0})
+              </h3>
+              <div className="divide-y divide-ink-100 dark:divide-ink-800 max-h-[240px] overflow-y-auto">
+                {data?.alerts.overdueInvoices.slice(0, 5).map(inv => {
+                  const days = daysFromToday(inv.due_date);
+                  return (
+                    <div key={inv.id} className="flex items-center gap-3 px-5 py-3">
+                      <span className="avatar h-8 w-8 flex-shrink-0">{initials(inv.tenant_name)}</span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[13px] font-medium text-ink-900 dark:text-white">{inv.tenant_name}</p>
+                        <p className="truncate text-[11.5px] text-ink-500 dark:text-ink-400">
+                          {inv.property_name} · {inv.unit_number}
+                          <span className="mx-1.5 text-ink-300 dark:text-ink-600">·</span>
+                          {Math.abs(days)}d overdue
+                        </p>
+                      </div>
+                      <div className="flex flex-shrink-0 flex-col items-end gap-1">
+                        <span className="text-[13px] font-semibold tabular-nums text-red-600 dark:text-red-400">
+                          {formatCurrency(inv.outstanding_paisa)}
+                        </span>
+                        <span className="badge badge-danger capitalize">{inv.status}</span>
+                      </div>
+                    </div>
+                  );
+                })}
+                {(data?.alerts.overdueInvoices.length ?? 0) === 0 && (
+                  <div className="px-5 py-8 text-center">
+                    <p className="text-[13px] font-medium text-ink-700 dark:text-ink-200">No overdue rent</p>
+                    <p className="mt-1 text-[12px] text-ink-500 dark:text-ink-400">All invoices are current.</p>
+                  </div>
+                )}
               </div>
-            ))}
-            {recentActivity.length === 0 && (
-              <div className="px-5 py-10 text-center">
-                <p className="text-[13px] font-medium text-ink-700 dark:text-ink-200">No activity yet</p>
-                <p className="mt-1 text-[12px] text-ink-500 dark:text-ink-400">Payments and expenses will appear here.</p>
+            </div>
+
+            {/* Expiring Agreements */}
+            <div>
+              <h3 className="px-5 py-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-400 dark:text-ink-500 border-b border-ink-100 dark:border-ink-800">
+                Expiring agreements ({data?.alerts.expiringAgreements.length ?? 0})
+              </h3>
+              <div className="divide-y divide-ink-100 dark:divide-ink-800">
+                {data?.alerts.expiringAgreements.slice(0, 5).map(ag => {
+                  const days = daysFromToday(ag.end_date);
+                  return (
+                    <div key={ag.id} className="flex items-center gap-3 px-5 py-3">
+                      <span className="avatar h-8 w-8 flex-shrink-0 bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400">
+                        <CalendarIcon className="h-4 w-4" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[13px] font-medium text-ink-900 dark:text-white">{ag.tenant_name}</p>
+                        <p className="truncate text-[11.5px] text-ink-500 dark:text-ink-400">
+                          {ag.property_name} · {ag.unit_number}
+                          <span className="mx-1.5 text-ink-300 dark:text-ink-600">·</span>
+                          {days > 0 ? `Expires in ${days}d` : `Expired ${Math.abs(days)}d ago`}
+                        </p>
+                      </div>
+                      <span className="text-[12px] font-medium tabular-nums text-amber-700 dark:text-amber-400">
+                        {formatCurrency(ag.monthly_rent_paisa)}/mo
+                      </span>
+                    </div>
+                  );
+                })}
+                {(data?.alerts.expiringAgreements.length ?? 0) === 0 && (
+                  <div className="px-5 py-8 text-center">
+                    <p className="text-[13px] font-medium text-ink-700 dark:text-ink-200">No expiring agreements</p>
+                    <p className="mt-1 text-[12px] text-ink-500 dark:text-ink-400">All active agreements are current.</p>
+                  </div>
+                )}
               </div>
-            )}
+            </div>
+
+            {/* Vacant Units */}
+            <div>
+              <h3 className="px-5 py-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-400 dark:text-ink-500 border-b border-ink-100 dark:border-ink-800">
+                Vacant units ({data?.alerts.vacantUnits ?? 0})
+              </h3>
+              <div className="px-5 py-4">
+                {(data?.alerts.vacantUnits ?? 0) > 0 ? (
+                  <div className="flex items-center justify-between">
+                    <p className="text-[13px] text-ink-700 dark:text-ink-200">
+                      {data?.alerts.vacantUnits} unit{data?.alerts.vacantUnits === 1 ? '' : 's'} available for rent
+                    </p>
+                    <a href="/units" className="btn-secondary btn-sm">View all</a>
+                  </div>
+                ) : (
+                  <p className="text-center text-[13px] text-ink-500 dark:text-ink-400">No vacant units.</p>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Shortcuts */}
+      {/* Quick Actions */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <QuickActionLink href="/properties" icon={BuildingIcon} label="Properties & owners" description="Portfolio and buildings" />
         <QuickActionLink href="/units" icon={DoorIcon} label="Units & floors" description="Configure rentable units" />
         <QuickActionLink href="/tenants" icon={UsersIcon} label="Tenants" description="Register and manage tenants" />
         <QuickActionLink href="/invoices" icon={InvoiceIcon} label="Rent & reminders" description="Generate rent, send WhatsApp" />
       </div>
+
+      {/* Unit Detail Drawer */}
+      <UnitDrawer
+        isOpen={showUnitDrawer}
+        onClose={() => setShowUnitDrawer(false)}
+        unit={selectedUnit}
+      />
     </div>
   );
 }
 
-function paymentMethodLabel(method: string) {
-  switch (method) {
-    case 'cash': return 'Cash';
-    case 'bank': return 'Bank transfer';
-    case 'bkash': return 'bKash';
-    case 'nagad': return 'Nagad';
-    default: return method.charAt(0).toUpperCase() + method.slice(1);
-  }
+// ========== COMPONENTS ==========
+
+function StatCard({
+  label,
+  value,
+  icon: Icon,
+  color,
+  trend,
+}: {
+  label: string;
+  value: number | string;
+  icon: (props: { className?: string }) => preact.JSX.Element;
+  color: string;
+  trend?: string;
+}) {
+  return (
+    <div className="stat-card">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="stat-label">{label}</p>
+          <p className="stat-value">{value}</p>
+          {trend && <p className="stat-hint mt-3">{trend}</p>}
+        </div>
+        <span className={`stat-icon ${color} text-white`}>
+          <Icon className="h-4 w-4" />
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function LegendItem({ color, label }: { color: string; label: string }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span className={`h-2 w-2 rounded-full ${color}`} />
+      <span>{label}</span>
+    </span>
+  );
+}
+
+function UnitCard({ unit, onClick }: { unit: Unit; onClick: () => void }) {
+  const isOverdue = unit.has_overdue && unit.occupancy_status === 'occupied';
+
+  const statusConfig = {
+    vacant: { bg: 'bg-emerald-500', badge: 'badge-success', text: 'Available', dot: 'bg-emerald-500' },
+    occupied: { bg: isOverdue ? 'bg-red-500' : 'bg-brand-600', badge: isOverdue ? 'badge-danger' : 'badge-info', text: isOverdue ? 'Overdue' : 'Occupied', dot: isOverdue ? 'bg-red-500' : 'bg-brand-500' },
+    maintenance: { bg: 'bg-amber-500', badge: 'badge-warning', text: 'Maintenance', dot: 'bg-amber-500' },
+  };
+
+  const status = statusConfig[unit.occupancy_status];
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="group relative cursor-pointer rounded-xl border border-ink-200/90 bg-white p-4 text-left shadow-card transition-all hover:border-ink-300 hover:shadow-md dark:border-ink-800 dark:bg-ink-900 dark:hover:border-ink-700"
+      aria-label={`View unit ${unit.unit_number} details`}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-[15px] font-semibold text-ink-900 dark:text-white">{unit.unit_number}</span>
+            <span className={`badge ${status.badge}`}>
+              <span className={`dot ${status.dot}`} />
+              {status.text}
+            </span>
+          </div>
+          <p className="mt-1 truncate text-[12px] text-ink-500 dark:text-ink-400" title={`${unit.property_name} · ${unit.building_name} · ${unit.floor_label}`}>
+            {unit.property_name} · {unit.building_name} · {unit.floor_label}
+          </p>
+          {unit.occupancy_status === 'occupied' && unit.tenant_name && (
+            <p className="mt-2 flex items-center gap-1.5 text-[12.5px] text-ink-600 dark:text-ink-300">
+              <UserIcon className="h-3.5 w-3.5 text-ink-400" />
+              <span className="truncate font-medium">{unit.tenant_name}</span>
+            </p>
+          )}
+          {unit.occupancy_status === 'maintenance' && (
+            <p className="mt-2 flex items-center gap-1.5 text-[12.5px] text-amber-700 dark:text-amber-300">
+              <ToolIcon className="h-3.5 w-3.5" />
+              <span>Under maintenance</span>
+            </p>
+          )}
+          <p className="money mt-3 text-[13px] text-ink-900 dark:text-white">
+            {formatCurrency(unit.monthly_rent_paisa)}<span className="font-normal text-ink-400 dark:text-ink-500">/mo</span>
+          </p>
+        </div>
+      </div>
+      <ChevronRightIcon className="absolute right-3 top-4 h-4 w-4 text-ink-300 opacity-0 transition-opacity group-hover:opacity-100 dark:text-ink-600" />
+    </button>
+  );
+}
+
+function UnitDrawer({
+  isOpen,
+  onClose,
+  unit,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  unit: Unit | null;
+}) {
+  if (!unit) return null;
+
+  const statusLabels: Record<string, { label: string; badge: string; color: string }> = {
+    vacant: { label: 'Available', badge: 'badge-success', color: 'bg-emerald-500' },
+    occupied: { label: 'Occupied', badge: 'badge-info', color: 'bg-brand-600' },
+    maintenance: { label: 'Maintenance', badge: 'badge-warning', color: 'bg-amber-500' },
+  };
+
+  const status = statusLabels[unit.occupancy_status];
+  const isOverdue = unit.has_overdue && unit.occupancy_status === 'occupied';
+
+  return (
+    <div
+      className={`fixed inset-0 z-50 flex items-end justify-end bg-ink-950/50 p-0 backdrop-blur-[2px] transition-opacity ${
+        isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'
+      }`}
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="drawer-title"
+    >
+      <div
+        className={`w-full max-w-md sm:max-w-lg lg:max-w-xl h-full bg-white shadow-pop animate-slide-in dark:bg-ink-900 flex flex-col ${
+          isOpen ? 'translate-x-0' : 'translate-x-full'
+        }`}
+        onClick={e => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-start justify-between gap-4 border-b border-ink-200/80 px-5 py-4 dark:border-ink-800">
+          <div>
+            <h3 id="drawer-title" className="text-xl font-bold text-gray-900 dark:text-white">Unit {unit.unit_number}</h3>
+            <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+              {unit.property_name} · {unit.building_name} · {unit.floor_label}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className={`badge ${status.badge} text-sm py-1.5 px-3`}>
+              <span className={`dot ${status.color} mr-1.5`} />
+              {status.label}
+            </span>
+            <button
+              type="button"
+              onClick={onClose}
+              className="btn-icon h-8 w-8"
+              aria-label="Close drawer"
+            >
+              <XIcon className="h-[18px] w-[18px]" />
+            </button>
+          </div>
+        </div>
+
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto p-5 space-y-6">
+          {/* Unit Info */}
+          <div className="space-y-4">
+            <h4 className="font-medium text-gray-900 dark:text-white border-b border-ink-200 dark:border-ink-700 pb-2">
+              Unit Information
+            </h4>
+            <dl className="space-y-3 text-sm grid grid-cols-2 gap-2">
+              <div>
+                <dt className="text-gray-500 dark:text-gray-400">Unit Type</dt>
+                <dd className="font-medium text-gray-900 dark:text-white capitalize">{unit.unit_type}</dd>
+              </div>
+              <div>
+                <dt className="text-gray-500 dark:text-gray-400">Monthly Rent</dt>
+                <dd className="font-medium text-gray-900 dark:text-white tabular-nums">{formatCurrency(unit.monthly_rent_paisa)}</dd>
+              </div>
+              <div>
+                <dt className="text-gray-500 dark:text-gray-400">Security Deposit</dt>
+                <dd className="font-medium text-gray-900 dark:text-white tabular-nums">{formatCurrency(unit.security_deposit_paisa)}</dd>
+              </div>
+              <div>
+                <dt className="text-gray-500 dark:text-gray-400">Current Status</dt>
+                <dd className="font-medium">
+                  <span className={`badge ${status.badge}`}>{status.label}</span>
+                </dd>
+              </div>
+              {unit.rent_due_day && (
+                <div>
+                  <dt className="text-gray-500 dark:text-gray-400">Rent Due Day</dt>
+                  <dd className="font-medium text-gray-900 dark:text-white">{unit.rent_due_day}</dd>
+                </div>
+              )}
+              {unit.occupancy_status === 'occupied' && isOverdue && (
+                <div className="col-span-2 p-3 bg-red-50 dark:bg-red-500/10 rounded-lg border border-red-200 dark:border-red-500/20">
+                  <dt className="text-red-700 dark:text-red-400 flex items-center gap-1.5">
+                    <AlertCircleIcon className="h-4 w-4" />
+                    Overdue Payment
+                  </dt>
+                  <dd className="font-medium text-red-700 dark:text-red-400 mt-1">This unit has overdue rent invoices</dd>
+                </div>
+              )}
+            </dl>
+          </div>
+
+          {/* Location Hierarchy */}
+          <div className="space-y-4">
+            <h4 className="font-medium text-gray-900 dark:text-white border-b border-ink-200 dark:border-ink-700 pb-2">
+              Location
+            </h4>
+            <dl className="space-y-3 text-sm grid grid-cols-2 gap-2">
+              <div>
+                <dt className="text-gray-500 dark:text-gray-400">Property</dt>
+                <dd className="font-medium text-gray-900 dark:text-white truncate">{unit.property_name}</dd>
+              </div>
+              <div>
+                <dt className="text-gray-500 dark:text-gray-400">Building</dt>
+                <dd className="font-medium text-gray-900 dark:text-white truncate">{unit.building_name}</dd>
+              </div>
+              <div>
+                <dt className="text-gray-500 dark:text-gray-400">Floor</dt>
+                <dd className="font-medium text-gray-900 dark:text-white">{unit.floor_label}</dd>
+              </div>
+            </dl>
+          </div>
+
+          {/* Tenant Info (if occupied) */}
+          {unit.occupancy_status === 'occupied' && unit.tenant_name && (
+            <div className="space-y-4 p-4 bg-emerald-50 dark:bg-emerald-500/10 rounded-lg border border-emerald-200 dark:border-emerald-500/20">
+              <h4 className="font-medium text-gray-900 dark:text-white flex items-center gap-2">
+                <UserIcon className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                Current Tenant
+              </h4>
+              <dl className="space-y-2 text-sm grid grid-cols-2 gap-2">
+                <div>
+                  <dt className="text-gray-500 dark:text-gray-400">Name</dt>
+                  <dd className="font-medium text-gray-900 dark:text-white">{unit.tenant_name}</dd>
+                </div>
+                {unit.tenant_phone && (
+                  <div>
+                    <dt className="text-gray-500 dark:text-gray-400">Phone</dt>
+                    <dd className="font-medium text-gray-900 dark:text-white">{unit.tenant_phone}</dd>
+                  </div>
+                )}
+                {unit.agreement_id && unit.start_date && (
+                  <div>
+                    <dt className="text-gray-500 dark:text-gray-400">Agreement Start</dt>
+                    <dd className="font-medium text-gray-900 dark:text-white">{formatDate(unit.start_date)}</dd>
+                  </div>
+                )}
+                {unit.agreement_id && unit.end_date && (
+                  <div>
+                    <dt className="text-gray-500 dark:text-gray-400">Agreement End</dt>
+                    <dd className="font-medium text-gray-900 dark:text-white">{formatDate(unit.end_date)}</dd>
+                  </div>
+                )}
+                {unit.rent_due_day && (
+                  <div>
+                    <dt className="text-gray-500 dark:text-gray-400">Rent Due Day</dt>
+                    <dd className="font-medium text-gray-900 dark:text-white">{unit.rent_due_day}</dd>
+                  </div>
+                )}
+              </dl>
+              <div className="flex gap-2 pt-2 border-t border-emerald-200 dark:border-emerald-500/20">
+                <button
+                  type="button"
+                  className="btn-secondary text-sm flex-1"
+                  onClick={() => { window.location.href = `/agreements?unit=${unit.id}`; onClose(); }}
+                >
+                  <DocumentIcon /> View Agreement
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary text-sm flex-1"
+                  onClick={() => { window.location.href = `/invoices?unit=${unit.id}`; onClose(); }}
+                >
+                  <DocumentCurrencyIcon /> View Invoices
+                </button>
+                <button
+                  type="button"
+                  className="btn-primary text-sm flex-1"
+                  onClick={() => { window.location.href = `/payments?unit=${unit.id}`; onClose(); }}
+                >
+                  <WalletIcon /> Record Payment
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Maintenance Info (if maintenance) */}
+          {unit.occupancy_status === 'maintenance' && (
+            <div className="space-y-4 p-4 bg-amber-50 dark:bg-amber-500/10 rounded-lg border border-amber-200 dark:border-amber-500/20">
+              <h4 className="font-medium text-gray-900 dark:text-white flex items-center gap-2">
+                <ToolIcon className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+                Maintenance Status
+              </h4>
+              <p className="text-sm text-gray-700 dark:text-gray-300">
+                This unit is currently under maintenance and not available for rent.
+              </p>
+              <button
+                type="button"
+                className="btn-secondary text-sm"
+                onClick={() => { window.location.href = `/units`; onClose(); }}
+              >
+                <EditIcon /> Edit Unit Status
+              </button>
+            </div>
+          )}
+
+          {/* Vacant Info (if vacant) */}
+          {unit.occupancy_status === 'vacant' && (
+            <div className="space-y-4 p-4 bg-blue-50 dark:bg-blue-500/10 rounded-lg border border-blue-200 dark:border-blue-500/20">
+              <h4 className="font-medium text-gray-900 dark:text-white flex items-center gap-2">
+                <CheckCircleIcon className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                Available for Rent
+              </h4>
+              <p className="text-sm text-gray-700 dark:text-gray-300">
+                This unit is currently vacant and ready for a new tenant.
+              </p>
+              <div className="flex gap-2 pt-2 border-t border-blue-200 dark:border-blue-500/20">
+                <button
+                  type="button"
+                  className="btn-primary text-sm flex-1"
+                  onClick={() => { window.location.href = `/agreements?unit=${unit.id}`; onClose(); }}
+                >
+                  <PlusIcon /> Create Agreement
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary text-sm flex-1"
+                  onClick={() => { window.location.href = `/units`; onClose(); }}
+                >
+                  <EditIcon /> Edit Unit
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function QuickActionLink({ href, icon: Icon, label, description }: { href: string; icon: any; label: string; description: string }) {
@@ -580,42 +1236,66 @@ function GridIcon({ className }: { className?: string }) {
   );
 }
 
-function AlertIcon({ className }: { className?: string }) {
+function OccupiedIcon({ className }: { className?: string }) {
   return (
     <IconBase className={className}>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m0 3.75h.008v.008H12v-.008zM10.34 3.94l-7.1 12.3A1.75 1.75 0 004.76 19h14.48a1.75 1.75 0 001.52-2.76l-7.1-12.3a1.75 1.75 0 00-3.32 0z" />
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
     </IconBase>
   );
 }
 
-function TrendIcon({ className }: { className?: string }) {
+function VacantIcon({ className }: { className?: string }) {
   return (
     <IconBase className={className}>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 17.25l5.25-5.25 3.75 3.75 7.5-7.5M15.75 8.25h4.5v4.5" />
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
     </IconBase>
   );
 }
 
-function ArrowDownIcon({ className }: { className?: string }) {
-  return (
-    <IconBase className={className}>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m0 0l-5.25-5.25M12 19.5l5.25-5.25" />
-    </IconBase>
-  );
-}
-
-function ArrowUpIcon({ className }: { className?: string }) {
-  return (
-    <IconBase className={className}>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M12 19.5v-15m0 0L6.75 9.75M12 4.5l5.25 5.25" />
-    </IconBase>
-  );
+function ResetIcon({ className }: { className?: string }) {
+  return <IconBase className={className}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></IconBase>;
 }
 
 function ChevronRightIcon({ className }: { className?: string }) {
-  return (
-    <IconBase className={className}>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-    </IconBase>
-  );
+  return <IconBase className={className}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></IconBase>;
+}
+
+function UserIcon({ className }: { className?: string }) {
+  return <IconBase className={className}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></IconBase>;
+}
+
+function ToolIcon({ className }: { className?: string }) {
+  return <IconBase className={className}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></IconBase>;
+}
+
+function CheckCircleIcon({ className }: { className?: string }) {
+  return <IconBase className={className}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></IconBase>;
+}
+
+function DocumentIcon({ className }: { className?: string }) {
+  return <IconBase className={className}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></IconBase>;
+}
+
+function DocumentCurrencyIcon({ className }: { className?: string }) {
+  return <IconBase className={className}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></IconBase>;
+}
+
+function PlusIcon({ className }: { className?: string }) {
+  return <IconBase className={className}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></IconBase>;
+}
+
+function EditIcon({ className }: { className?: string }) {
+  return <IconBase className={className}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></IconBase>;
+}
+
+function XIcon({ className }: { className?: string }) {
+  return <IconBase className={className}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></IconBase>;
+}
+
+function CalendarIcon({ className }: { className?: string }) {
+  return <IconBase className={className}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></IconBase>;
+}
+
+function AlertCircleIcon({ className }: { className?: string }) {
+  return <IconBase className={className}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v3.75m0 3.75h.008v.008H12v-.008zM10.34 3.94l-7.1 12.3A1.75 1.75 0 004.76 19h14.48a1.75 1.75 0 001.52-2.76l-7.1-12.3a1.75 1.75 0 00-3.32 0z" /></IconBase>;
 }

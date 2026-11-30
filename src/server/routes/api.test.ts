@@ -677,6 +677,139 @@ describe('HTTP API End-to-End Integration', () => {
     expect(units.find((u: any) => u.id === unit2Id)?.occupancy_status).toBe('vacant'); // WF-5: not auto-occupied
   });
 
+  it('GET /api/dashboard/combined returns KPIs, trend, units, property breakdown, filters, and alerts', async () => {
+    // Create test data in a clean way - use org1Cookie which has existing test data from beforeAll
+    const ownersRes = await app.inject({
+      method: 'GET',
+      url: '/api/owners',
+      headers: { cookie: org1Cookie },
+    });
+    const ownerId = ownersRes.json().data.owners[0].id as string;
+
+    // Get baseline counts before adding test data
+    const baselineCombined = await app.inject({
+      method: 'GET',
+      url: '/api/dashboard/combined?startDate=2026-11-01&endDate=2026-11-30',
+      headers: { cookie: org1Cookie },
+    });
+    const baselineKpis = baselineCombined.json().data.kpis;
+
+    // Add new property, building, floor, unit, tenant, agreement, invoice
+    const propRes = await app.inject({
+      method: 'POST',
+      url: '/api/properties',
+      headers: { cookie: org1Cookie },
+      payload: { ownerId, name: 'Combined Test', propertyType: 'residential', address: 'Test Addr' },
+    });
+    const propertyId = propRes.json().data.propertyId as string;
+
+    const bldgRes = await app.inject({
+      method: 'POST',
+      url: '/api/buildings',
+      headers: { cookie: org1Cookie },
+      payload: { propertyId, name: 'Bldg 1' },
+    });
+    const buildingId = bldgRes.json().data.buildingId as string;
+
+    const floorRes = await app.inject({
+      method: 'POST',
+      url: '/api/floors',
+      headers: { cookie: org1Cookie },
+      payload: { buildingId, floorLabel: '1st Floor', sortOrder: 1 },
+    });
+    const floorId = floorRes.json().data.floorId as string;
+
+    const unitRes = await app.inject({
+      method: 'POST',
+      url: '/api/units',
+      headers: { cookie: org1Cookie },
+      payload: { floorId, unitNumber: 'C1', unitType: 'apartment', monthlyRentPaisa: 2000000, securityDepositPaisa: 4000000 },
+    });
+    const unitId = unitRes.json().data.unitId as string;
+
+    const tenantRes = await app.inject({
+      method: 'POST',
+      url: '/api/tenants',
+      headers: { cookie: org1Cookie },
+      payload: { name: 'Combined Tenant', phone: '01755555555' },
+    });
+    const tenantId = tenantRes.json().data.tenantId as string;
+
+    const agRes = await app.inject({
+      method: 'POST',
+      url: '/api/agreements',
+      headers: { cookie: org1Cookie },
+      payload: { unitId, tenantId, startDate: '2026-11-01', monthlyRentPaisa: 2000000, securityDepositPaisa: 4000000, rentDueDay: 5, billingDay: 1 },
+    });
+    const agreementId = agRes.json().data.agreementId as string;
+
+    const invRes = await app.inject({
+      method: 'POST',
+      url: '/api/invoices/generate',
+      headers: { cookie: org1Cookie },
+      payload: { billingPeriodStart: '2026-11-01', billingPeriodEnd: '2026-11-30', agreementIds: [agreementId] },
+    });
+    const invoiceId = invRes.json().data.created[0] as string;
+
+    // Call combined dashboard
+    const combinedRes = await app.inject({
+      method: 'GET',
+      url: '/api/dashboard/combined?startDate=2026-11-01&endDate=2026-11-30',
+      headers: { cookie: org1Cookie },
+    });
+    expect(combinedRes.statusCode).toBe(200);
+    const data = combinedRes.json().data;
+
+    // KPIs - should reflect baseline + new data
+    expect(data.kpis.totalProperties).toBe(baselineKpis.totalProperties + 1);
+    expect(data.kpis.totalBuildings).toBe(baselineKpis.totalBuildings + 1);
+    expect(data.kpis.totalUnits).toBe(baselineKpis.totalUnits + 1);
+    expect(data.kpis.occupiedUnits).toBe(baselineKpis.occupiedUnits + 1);
+    expect(data.kpis.vacantUnits).toBe(baselineKpis.vacantUnits);
+    expect(typeof data.kpis.collectionRate).toBe('number');
+    expect(typeof data.kpis.netOperatingIncome).toBe('number');
+
+    // Monthly trend
+    expect(Array.isArray(data.monthlyTrend)).toBe(true);
+    expect(data.monthlyTrend.length).toBe(12);
+
+    // Property breakdown - should include new property
+    expect(Array.isArray(data.propertyBreakdown)).toBe(true);
+    const newProp = data.propertyBreakdown.find((p: any) => p.name === 'Combined Test');
+    expect(newProp).toBeTruthy();
+    expect(newProp).toMatchObject({
+      name: 'Combined Test',
+      total_units: 1,
+      occupied_units: 1,
+      vacant_units: 0,
+    });
+
+    // Units (floor-wise grid data) - should include new unit
+    expect(Array.isArray(data.units)).toBe(true);
+    const newUnit = data.units.find((u: any) => u.unit_number === 'C1' && u.property_name === 'Combined Test');
+    expect(newUnit).toBeTruthy();
+    expect(newUnit).toMatchObject({
+      unit_number: 'C1',
+      occupancy_status: 'occupied',
+      tenant_name: 'Combined Tenant',
+      has_overdue: 0,
+    });
+
+    // Filters - should include new property, building, floor
+    expect(data.filters.properties.some((p: any) => p.name === 'Combined Test')).toBe(true);
+    expect(data.filters.buildings.some((b: any) => b.name === 'Bldg 1')).toBe(true);
+    expect(data.filters.floors.some((f: any) => f.floor_label === '1st Floor')).toBe(true);
+    expect(data.filters.applied.propertyId).toBeUndefined();
+
+    // Alerts - baseline has some overdue invoices from beforeAll setup
+    expect(Array.isArray(data.alerts.overdueInvoices)).toBe(true);
+    expect(Array.isArray(data.alerts.expiringAgreements)).toBe(true);
+    expect(typeof data.alerts.vacantUnits).toBe('number');
+
+    // Period
+    expect(data.period).toMatchObject({ startDate: '2026-11-01', endDate: '2026-11-30' });
+  });
+
   it('reports exclude draft/void invoices and use correct overlap logic', async () => {
     // Use January 2027 to avoid collision with November/December invoices from main test setup
     const tenantRes = await app.inject({

@@ -15,6 +15,317 @@ const MONTH_NAMES = [
 ];
 
 export async function reportRoutes(app: FastifyInstance) {
+  // ========== Combined Dashboard (Analytics + Occupancy Explorer) ==========
+  app.get('/api/dashboard/combined', async (request, reply) => {
+    const sessionId = request.cookies.session;
+    const user = requireOrgAccess(sessionId);
+    const db = getDatabase();
+
+    const query = z.object({
+      propertyId: z.string().uuid().optional(),
+      buildingId: z.string().uuid().optional(),
+      floorId: z.string().uuid().optional(),
+      startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    }).parse(request.query);
+
+    const endDate = query.endDate || getCurrentDateInDhaka();
+    const startDate = query.startDate || getDhakaDaysAgo(30);
+
+    // --- Portfolio KPIs ---
+    const propertyCount = db.prepare('SELECT COUNT(*) as count FROM properties WHERE organization_id = ? AND status = ?')
+      .get(user.organization_id, 'active') as { count: number };
+    const buildingCount = db.prepare('SELECT COUNT(*) as count FROM buildings WHERE organization_id = ?')
+      .get(user.organization_id) as { count: number };
+    const unitCount = db.prepare('SELECT COUNT(*) as count FROM rental_units WHERE organization_id = ?')
+      .get(user.organization_id) as { count: number };
+    const occupiedCount = db.prepare('SELECT COUNT(*) as count FROM rental_units WHERE organization_id = ? AND occupancy_status = ?')
+      .get(user.organization_id, 'occupied') as { count: number };
+    const vacantCount = db.prepare('SELECT COUNT(*) as count FROM rental_units WHERE organization_id = ? AND occupancy_status = ?')
+      .get(user.organization_id, 'vacant') as { count: number };
+    const maintenanceCount = db.prepare('SELECT COUNT(*) as count FROM rental_units WHERE organization_id = ? AND occupancy_status = ?')
+      .get(user.organization_id, 'maintenance') as { count: number };
+
+    const rentExpected = db.prepare(`
+      SELECT COALESCE(SUM(ra.monthly_rent_paisa), 0) as total
+      FROM rental_agreements ra
+      WHERE ra.organization_id = ? AND ra.status = 'active'
+    `).get(user.organization_id) as { total: number };
+
+    const rentBilled = db.prepare(`
+      SELECT COALESCE(SUM(ri.total_paisa), 0) as total
+      FROM rent_invoices ri
+      WHERE ri.organization_id = ?
+        AND ri.status NOT IN ('draft', 'void')
+        AND ri.billing_period_start <= ? AND ri.billing_period_end >= ?
+    `).get(user.organization_id, endDate, startDate) as { total: number };
+
+    const paymentsCollected = db.prepare(`
+      SELECT COALESCE(SUM(p.amount_paisa), 0) as total
+      FROM payments p
+      WHERE p.organization_id = ? AND p.status = 'posted' AND p.paid_at >= ? AND p.paid_at <= ?
+    `).get(user.organization_id, startDate + ' 00:00:00', endDate + ' 23:59:59') as { total: number };
+
+    const outstanding = db.prepare(`
+      SELECT COALESCE(SUM(MAX(ri.total_paisa - COALESCE(paid.paid, 0), 0)), 0) as total
+      FROM rent_invoices ri
+      LEFT JOIN (
+        SELECT invoice_id, COALESCE(SUM(amount_paisa), 0) as paid
+        FROM payments
+        WHERE status = 'posted'
+        GROUP BY invoice_id
+      ) paid ON ri.id = paid.invoice_id
+      WHERE ri.organization_id = ? AND ri.status IN ('issued', 'partial', 'overdue')
+    `).get(user.organization_id) as { total: number };
+
+    const expenses = db.prepare(`
+      SELECT COALESCE(SUM(amount_paisa), 0) as total
+      FROM expenses
+      WHERE organization_id = ? AND status = 'recorded' AND expense_date >= ? AND expense_date <= ?
+    `).get(user.organization_id, startDate, endDate) as { total: number };
+
+    const occupancyRate = unitCount.count > 0 ? Math.round((occupiedCount.count / unitCount.count) * 1000) / 10 : 0;
+    const collectionRate = rentBilled.total > 0 ? Math.min(100, Math.round((paymentsCollected.total / rentBilled.total) * 100)) : 0;
+    const netOperatingIncome = paymentsCollected.total - expenses.total;
+
+    // --- Monthly Trend (12 months) ---
+    const monthlyTrend = [] as Array<{ month: number; label: string; billed: number; collected: number; expenses: number }>;
+    for (let month = 1; month <= 12; month++) {
+      const range = getDhakaMonthRange(Number(endDate.slice(0, 4)), month);
+      const billedRow = db.prepare(`
+        SELECT COALESCE(SUM(total_paisa), 0) as total
+        FROM rent_invoices
+        WHERE organization_id = ? AND status NOT IN ('draft', 'void') AND billing_period_start = ?
+      `).get(user.organization_id, range.start) as { total: number };
+      const collectedRow = db.prepare(`
+        SELECT COALESCE(SUM(amount_paisa), 0) as total
+        FROM payments
+        WHERE organization_id = ? AND status = 'posted' AND paid_at >= ? AND paid_at <= ?
+      `).get(user.organization_id, range.start + ' 00:00:00', range.end + ' 23:59:59') as { total: number };
+      const expRow = db.prepare(`
+        SELECT COALESCE(SUM(amount_paisa), 0) as total
+        FROM expenses
+        WHERE organization_id = ? AND status = 'recorded' AND expense_date >= ? AND expense_date <= ?
+      `).get(user.organization_id, range.start, range.end) as { total: number };
+
+      monthlyTrend.push({
+        month,
+        label: MONTH_NAMES[month - 1].slice(0, 3),
+        billed: billedRow.total,
+        collected: collectedRow.total,
+        expenses: expRow.total,
+      });
+    }
+
+    // --- Property Breakdown for occupancy table ---
+    const propertyBreakdown = db.prepare(`
+      SELECT p.id, p.name, p.property_type,
+        COUNT(ru.id) as total_units,
+        SUM(CASE WHEN ru.occupancy_status = 'occupied' THEN 1 ELSE 0 END) as occupied_units,
+        SUM(CASE WHEN ru.occupancy_status = 'vacant' THEN 1 ELSE 0 END) as vacant_units,
+        SUM(CASE WHEN ru.occupancy_status = 'maintenance' THEN 1 ELSE 0 END) as maintenance_units,
+        COALESCE(SUM(CASE WHEN ru.occupancy_status = 'occupied' THEN ru.monthly_rent_paisa ELSE 0 END), 0) as active_monthly_rent_paisa
+      FROM properties p
+      LEFT JOIN buildings b ON b.property_id = p.id
+      LEFT JOIN floors f ON f.building_id = b.id
+      LEFT JOIN rental_units ru ON ru.floor_id = f.id
+      WHERE p.organization_id = ?
+      GROUP BY p.id
+      ORDER BY p.name
+    `).all(user.organization_id);
+
+    // --- Filter Options ---
+    const properties = db.prepare(`
+      SELECT id, name FROM properties
+      WHERE organization_id = ? AND status = 'active'
+      ORDER BY name
+    `).all(user.organization_id) as Array<{ id: string; name: string }>;
+
+    let buildingWhere = 'WHERE b.organization_id = ?';
+    const buildingParams: unknown[] = [user.organization_id];
+    if (query.propertyId) {
+      buildingWhere += ' AND b.property_id = ?';
+      buildingParams.push(query.propertyId);
+    }
+    const buildings = db.prepare(`
+      SELECT b.id, b.name, b.property_id FROM buildings b
+      ${buildingWhere}
+      ORDER BY b.name
+    `).all(...buildingParams) as Array<{ id: string; name: string; property_id: string }>;
+
+    let floorWhere = 'WHERE f.organization_id = ?';
+    const floorParams: unknown[] = [user.organization_id];
+    if (query.buildingId) {
+      floorWhere += ' AND f.building_id = ?';
+      floorParams.push(query.buildingId);
+    } else if (query.propertyId) {
+      floorWhere += ' AND b.property_id = ?';
+      floorParams.push(query.propertyId);
+    }
+    const floors = db.prepare(`
+      SELECT f.id, f.floor_label, f.building_id, b.name as building_name
+      FROM floors f
+      JOIN buildings b ON f.building_id = b.id
+      ${floorWhere}
+      ORDER BY b.name, f.sort_order
+    `).all(...floorParams) as Array<{ id: string; floor_label: string; building_id: string; building_name: string }>;
+
+    // --- Units with full hierarchy (for floor-wise grid) ---
+    let unitWhere = 'WHERE ru.organization_id = ?';
+    const unitParams: unknown[] = [user.organization_id];
+
+    if (query.floorId) {
+      unitWhere += ' AND ru.floor_id = ?';
+      unitParams.push(query.floorId);
+    } else if (query.buildingId) {
+      unitWhere += ' AND f.building_id = ?';
+      unitParams.push(query.buildingId);
+    } else if (query.propertyId) {
+      unitWhere += ' AND p.id = ?';
+      unitParams.push(query.propertyId);
+    }
+
+    const units = db.prepare(`
+      SELECT
+        ru.id, ru.unit_number, ru.unit_type, ru.monthly_rent_paisa, ru.security_deposit_paisa, ru.occupancy_status,
+        f.id as floor_id, f.floor_label, f.sort_order as floor_order,
+        b.id as building_id, b.name as building_name,
+        p.id as property_id, p.name as property_name,
+        t.id as tenant_id, t.name as tenant_name, t.phone as tenant_phone,
+        ra.id as agreement_id, ra.start_date, ra.end_date, ra.rent_due_day,
+        -- Check for overdue invoices
+        EXISTS(
+          SELECT 1 FROM rent_invoices ri
+          JOIN payments pymt ON ri.id = pymt.invoice_id
+          WHERE ri.agreement_id = ra.id
+            AND ri.organization_id = ru.organization_id
+            AND ri.status IN ('issued', 'partial', 'overdue')
+            AND ri.due_date < ?
+            AND (ri.total_paisa - COALESCE((
+              SELECT SUM(amount_paisa) FROM payments
+              WHERE invoice_id = ri.id AND status = 'posted'
+            ), 0)) > 0
+        ) as has_overdue
+      FROM rental_units ru
+      JOIN floors f ON ru.floor_id = f.id
+      JOIN buildings b ON f.building_id = b.id
+      JOIN properties p ON b.property_id = p.id
+      LEFT JOIN rental_agreements ra ON ru.id = ra.unit_id AND ra.status = 'active'
+      LEFT JOIN tenants t ON ra.tenant_id = t.id
+      ${unitWhere}
+      ORDER BY p.name, b.name, f.sort_order, ru.unit_number
+    `).all(endDate, ...unitParams) as Array<{
+      id: string;
+      unit_number: string;
+      unit_type: string;
+      monthly_rent_paisa: number;
+      security_deposit_paisa: number;
+      occupancy_status: string;
+      floor_id: string;
+      floor_label: string;
+      floor_order: number;
+      building_id: string;
+      building_name: string;
+      property_id: string;
+      property_name: string;
+      tenant_id: string | null;
+      tenant_name: string | null;
+      tenant_phone: string | null;
+      agreement_id: string | null;
+      start_date: string | null;
+      end_date: string | null;
+      rent_due_day: number | null;
+      has_overdue: number;
+    }>;
+
+    // --- Actionable Alerts ---
+    // Overdue rent invoices
+    const overdueInvoices = db.prepare(`
+      SELECT ri.id, ri.due_date, ri.total_paisa, ri.status,
+        COALESCE(paid.paid, 0) as paid_paisa,
+        MAX(ri.total_paisa - COALESCE(paid.paid, 0), 0) as outstanding_paisa,
+        t.name as tenant_name, t.phone as tenant_phone,
+        ru.unit_number, b.name as building_name, p.name as property_name,
+        ra.rent_due_day
+      FROM rent_invoices ri
+      JOIN rental_agreements ra ON ri.agreement_id = ra.id
+      JOIN tenants t ON ra.tenant_id = t.id
+      JOIN rental_units ru ON ra.unit_id = ru.id
+      JOIN floors f ON ru.floor_id = f.id
+      JOIN buildings b ON f.building_id = b.id
+      JOIN properties p ON b.property_id = p.id
+      LEFT JOIN (
+        SELECT invoice_id, COALESCE(SUM(amount_paisa), 0) as paid
+        FROM payments
+        WHERE status = 'posted'
+        GROUP BY invoice_id
+      ) paid ON ri.id = paid.invoice_id
+      WHERE ri.organization_id = ? AND ri.status IN ('issued', 'partial', 'overdue')
+        AND ri.due_date < ?
+        AND (ri.total_paisa - COALESCE(paid.paid, 0)) > 0
+      ORDER BY ri.due_date ASC, outstanding_paisa DESC
+      LIMIT 10
+    `).all(user.organization_id, endDate);
+
+    // Expiring agreements (within 60 days)
+    const expiringAgreements = db.prepare(`
+      SELECT ra.id, ra.end_date, ra.monthly_rent_paisa,
+        t.name as tenant_name, t.phone as tenant_phone,
+        ru.unit_number, b.name as building_name, p.name as property_name
+      FROM rental_agreements ra
+      JOIN tenants t ON ra.tenant_id = t.id
+      JOIN rental_units ru ON ra.unit_id = ru.id
+      JOIN floors f ON ru.floor_id = f.id
+      JOIN buildings b ON f.building_id = b.id
+      JOIN properties p ON b.property_id = p.id
+      WHERE ra.organization_id = ? AND ra.status = 'active'
+        AND ra.end_date IS NOT NULL
+        AND ra.end_date <= date(?, '+60 days')
+        AND ra.end_date >= ?
+      ORDER BY ra.end_date ASC
+      LIMIT 10
+    `).all(user.organization_id, endDate, endDate);
+
+    // Vacant units count (already have vacantCount)
+
+    return {
+      success: true,
+      data: {
+        kpis: {
+          totalProperties: propertyCount.count,
+          totalBuildings: buildingCount.count,
+          totalUnits: unitCount.count,
+          occupiedUnits: occupiedCount.count,
+          vacantUnits: vacantCount.count,
+          maintenanceUnits: maintenanceCount.count,
+          occupancyRate,
+          collectionRate,
+          rentExpected: rentExpected.total,
+          rentBilled: rentBilled.total,
+          paymentsCollected: paymentsCollected.total,
+          outstandingBalance: outstanding.total,
+          expenses: expenses.total,
+          netOperatingIncome,
+        },
+        monthlyTrend,
+        propertyBreakdown,
+        units,
+        filters: {
+          properties,
+          buildings,
+          floors,
+          applied: query,
+        },
+        alerts: {
+          overdueInvoices,
+          expiringAgreements,
+          vacantUnits: vacantCount.count,
+        },
+        period: { startDate, endDate },
+      },
+    };
+  });
+
   // ========== Dashboard Metrics & Overview ==========
   app.get('/api/dashboard/metrics', async (request, reply) => {
     const sessionId = request.cookies.session;

@@ -187,6 +187,15 @@ export const expenseApi = {
 
 // Reports
 export const reportApi = {
+  getCombinedDashboard: (params?: { propertyId?: string; buildingId?: string; floorId?: string; startDate?: string; endDate?: string }) => {
+    const query = new URLSearchParams();
+    if (params?.propertyId) query.set('propertyId', params.propertyId);
+    if (params?.buildingId) query.set('buildingId', params.buildingId);
+    if (params?.floorId) query.set('floorId', params.floorId);
+    if (params?.startDate) query.set('startDate', params.startDate);
+    if (params?.endDate) query.set('endDate', params.endDate);
+    return api.get(`/dashboard/combined${query.toString() ? `?${query}` : ''}`);
+  },
   getDashboardMetrics: (startDate?: string, endDate?: string) => {
     const query = new URLSearchParams();
     if (startDate) query.set('startDate', startDate);

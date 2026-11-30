@@ -3,6 +3,39 @@
 Record dated, factual progress. Include files changed, tests run, outcomes and blockers.
 
 ## Entry template
+
+### 2026-12-01 — Dashboard Redesign: Analytics + Floor-wise Occupancy Explorer
+- **Completed:**
+  - Added `/api/dashboard/combined` endpoint merging analytics and occupancy data:
+    - Portfolio KPIs (properties, buildings, units, occupancy, financial metrics)
+    - Monthly billed vs collected trend (12 months)
+    - Property/building/floor filter options with cascading dropdowns
+    - Floor-wise unit grid with color-coded status (Available/Occupied/Maintenance/Overdue)
+    - Occupancy-by-property table with progress bars
+    - Actionable alerts (overdue rent, expiring agreements, vacant units)
+  - Completely redesigned `DashboardPage.tsx` with:
+    - 5 KPI cards (Properties, Buildings, Total Units, Occupied, Vacant)
+    - Charts row: Billed vs Collected bar chart + Occupancy donut
+    - Property/Building selector toolbar with cascading filters
+    - Interactive floor-wise unit grid grouped by floor
+    - Occupancy by property table
+    - Alerts panel for overdue rent, expiring agreements, vacant units
+    - Unit detail drawer (slide-in) with tenant, agreement, payment info and quick actions
+    - Quick action navigation shortcuts
+  - Responsive design: desktop grid, tablet stacked, mobile cards + bottom sheet
+  - Fixed parameter binding bug in EXISTS subquery (endDate vs organization_id order)
+  - Added integration test for new combined endpoint
+- **Changed files:**
+  - `src/server/routes/reports.ts` — New `/api/dashboard/combined` endpoint
+  - `src/client/utils/api.ts` — Added `getCombinedDashboard` method
+  - `src/client/pages/DashboardPage.tsx` — Complete redesign (replaced)
+  - `src/server/routes/api.test.ts` — Added integration test
+- **Tests/checks:** `npx tsc --noEmit` ✅, `npm run lint` ✅ (0 errors, 67 warnings), `npm run build` ✅, `npm test` ✅ (51/51 passing)
+- **Result:** Unified analytical dashboard with interactive floor-wise occupancy explorer. All real data from existing APIs, no fabricated metrics. Preserves existing functionality, routes, and API contracts.
+- **Blockers/risks:** None
+- **Next:** User review and feedback
+
+## Entry template
 ### YYYY-MM-DD — Short title
 - **Completed:**
 - **Changed files:**
