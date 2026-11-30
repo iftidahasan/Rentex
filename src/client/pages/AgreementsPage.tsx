@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'preact/hooks';
 import { agreementApi, unitApi, tenantApi } from '../utils/api';
 import { formatCurrency, formatDate, getCurrentDateInDhaka, takaInputToPaisa } from '../../shared/utils';
-import { LoadingSpinner } from '../components/LoadingSpinner';
 import { showToast } from '../components/Toaster';
+import { PageSkeleton } from '../components/LoadingSpinner';
 import { Modal } from '../components/Modal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 
@@ -168,7 +168,7 @@ export function AgreementsPage() {
     setShowDeleteConfirm(null);
   };
 
-  if (loading) return <LoadingSpinner />;
+  if (loading) return <PageSkeleton variant="agreements" />;
 
   return (
     <div className="space-y-6">

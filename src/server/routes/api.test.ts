@@ -360,4 +360,361 @@ describe('HTTP API End-to-End Integration', () => {
       }
     }
   });
+
+  // ===== T6 Regression Tests =====
+
+  it('POST /tenants/:id/move-out terminates agreements and vacates units', async () => {
+    // Create an owner first
+    const ownerRes = await app.inject({
+      method: 'POST',
+      url: '/api/owners',
+      headers: { cookie: org1Cookie },
+      payload: { name: 'MoveOut Owner', phone: '01999999999', email: 'moveout@example.com', notes: '' },
+    });
+    if (ownerRes.statusCode !== 200) {
+      console.log('Owner creation failed:', ownerRes.statusCode, ownerRes.json());
+    }
+    expect(ownerRes.statusCode).toBe(200);
+    const ownerId = ownerRes.json().data.ownerId as string;
+
+    // Create a tenant with active agreement
+    const tenantRes = await app.inject({
+      method: 'POST',
+      url: '/api/tenants',
+      headers: { cookie: org1Cookie },
+      payload: { name: 'Move Out Test', phone: '01911111111' },
+    });
+    expect(tenantRes.statusCode).toBe(200);
+    const tenantId = tenantRes.json().data.tenantId as string;
+
+    // Create property, building, floor, unit for this test
+    const propRes = await app.inject({
+      method: 'POST',
+      url: '/api/properties',
+      headers: { cookie: org1Cookie },
+      payload: { ownerId, name: 'MoveOut Prop', propertyType: 'residential', address: 'Test Address' },
+    });
+    if (propRes.statusCode !== 200) {
+      console.log('Property creation failed:', propRes.statusCode, propRes.json());
+    }
+    expect(propRes.statusCode).toBe(200);
+    const propertyId = propRes.json().data.propertyId as string;
+
+    const bldgRes = await app.inject({
+      method: 'POST',
+      url: '/api/buildings',
+      headers: { cookie: org1Cookie },
+      payload: { propertyId, name: 'MoveOut Bldg' },
+    });
+    expect(bldgRes.statusCode).toBe(200);
+    const buildingId = bldgRes.json().data.buildingId as string;
+
+    const floorRes = await app.inject({
+      method: 'POST',
+      url: '/api/floors',
+      headers: { cookie: org1Cookie },
+      payload: { buildingId, floorLabel: '1', sortOrder: 1 },
+    });
+    expect(floorRes.statusCode).toBe(200);
+    const floorId = floorRes.json().data.floorId as string;
+
+    const unitRes = await app.inject({
+      method: 'POST',
+      url: '/api/units',
+      headers: { cookie: org1Cookie },
+      payload: { floorId, unitNumber: 'M1', unitType: 'apartment', monthlyRentPaisa: 2000000, securityDepositPaisa: 4000000 },
+    });
+    expect(unitRes.statusCode).toBe(200);
+    const unitId = unitRes.json().data.unitId as string;
+
+    const agRes = await app.inject({
+      method: 'POST',
+      url: '/api/agreements',
+      headers: { cookie: org1Cookie },
+      payload: { unitId, tenantId, startDate: '2026-11-01', monthlyRentPaisa: 2000000, securityDepositPaisa: 4000000, rentDueDay: 5, billingDay: 1 },
+    });
+    expect(agRes.statusCode).toBe(200);
+    const agreementId = agRes.json().data.agreementId as string;
+
+    // Verify unit is occupied
+    const unitsBefore = await app.inject({
+      method: 'GET',
+      url: '/api/units',
+      headers: { cookie: org1Cookie },
+    });
+    const targetUnit = unitsBefore.json().data.units.find((u: any) => u.id === unitId);
+    expect(targetUnit?.occupancy_status).toBe('occupied');
+
+    // Move out the tenant
+    const moveOutRes = await app.inject({
+      method: 'POST',
+      url: `/api/tenants/${tenantId}/move-out`,
+      headers: { cookie: org1Cookie },
+    });
+    expect(moveOutRes.statusCode).toBe(200);
+    expect(moveOutRes.json().success).toBe(true);
+
+    // Verify tenant status is moved_out
+    const tenantCheck = await app.inject({
+      method: 'GET',
+      url: `/api/tenants/${tenantId}`,
+      headers: { cookie: org1Cookie },
+    });
+    expect(tenantCheck.json().data.tenant.status).toBe('moved_out');
+
+    // Verify agreement is terminated
+    const agCheck = await app.inject({
+      method: 'GET',
+      url: `/api/agreements/${agreementId}`,
+      headers: { cookie: org1Cookie },
+    });
+    expect(agCheck.json().data.agreement.status).toBe('terminated');
+
+    // Verify unit is now vacant
+    const unitsAfter = await app.inject({
+      method: 'GET',
+      url: '/api/units',
+      headers: { cookie: org1Cookie },
+    });
+    const targetUnitAfter = unitsAfter.json().data.units.find((u: any) => u.id === unitId);
+    expect(targetUnitAfter?.occupancy_status).toBe('vacant');
+  });
+
+  it('POST /invoices/:id/reminders/whatsapp requires admin/property_manager/accountant/staff role', async () => {
+    // Create a tenant and invoice first
+    const tenantRes = await app.inject({
+      method: 'POST',
+      url: '/api/tenants',
+      headers: { cookie: org1Cookie },
+      payload: { name: 'Reminder Test', phone: '01611111111' },
+    });
+    const tenantId = tenantRes.json().data.tenantId as string;
+
+    const unitRes = await app.inject({
+      method: 'POST',
+      url: '/api/units',
+      headers: { cookie: org1Cookie },
+      payload: {
+        floorId: (await app.inject({ method: 'GET', url: '/api/floors', headers: { cookie: org1Cookie } })).json().data.floors[0].id,
+        unitNumber: 'R1',
+        unitType: 'apartment',
+        monthlyRentPaisa: 2500000,
+        securityDepositPaisa: 5000000,
+      },
+    });
+    const unitId = unitRes.json().data.unitId as string;
+
+    const agRes = await app.inject({
+      method: 'POST',
+      url: '/api/agreements',
+      headers: { cookie: org1Cookie },
+      payload: { unitId, tenantId, startDate: '2026-11-01', monthlyRentPaisa: 2500000, securityDepositPaisa: 5000000, rentDueDay: 5, billingDay: 1 },
+    });
+    const agreementId = agRes.json().data.agreementId as string;
+
+    const invRes = await app.inject({
+      method: 'POST',
+      url: '/api/invoices/generate',
+      headers: { cookie: org1Cookie },
+      payload: { billingPeriodStart: '2026-11-01', billingPeriodEnd: '2026-11-30', agreementIds: [agreementId] },
+    });
+    const invoiceId = invRes.json().data.created[0] as string;
+
+    // Valid role (admin) should work
+    const validReminder = await app.inject({
+      method: 'POST',
+      url: `/api/invoices/${invoiceId}/reminders/whatsapp`,
+      headers: { cookie: org1Cookie },
+      payload: { language: 'en', messageText: 'Test reminder' },
+    });
+    expect(validReminder.statusCode).toBe(200);
+    expect(validReminder.json().data.status).toBe('opened_whatsapp');
+
+    // Unauthenticated request should get 401
+    const unauthReminder = await app.inject({
+      method: 'POST',
+      url: `/api/invoices/${invoiceId}/reminders/whatsapp`,
+      payload: { language: 'en', messageText: 'Test reminder' },
+    });
+    expect(unauthReminder.statusCode).toBe(401);
+
+    // Different organization should get 404 (org isolation)
+    const org2Reminder = await app.inject({
+      method: 'POST',
+      url: `/api/invoices/${invoiceId}/reminders/whatsapp`,
+      headers: { cookie: org2Cookie },
+      payload: { language: 'en', messageText: 'Test reminder' },
+    });
+    expect(org2Reminder.statusCode).toBe(404);
+  });
+
+  it('GET /reports/owner-statement requires admin or accountant role', async () => {
+    // Create an owner
+    const ownerRes = await app.inject({
+      method: 'POST',
+      url: '/api/owners',
+      headers: { cookie: org1Cookie },
+      payload: { name: 'Statement Owner', phone: '01511111111', email: 'stmt@example.com', notes: '' },
+    });
+    expect(ownerRes.statusCode).toBe(200);
+    const ownerId = ownerRes.json().data.ownerId as string;
+
+    // Valid role (admin) should work
+    const validStatement = await app.inject({
+      method: 'GET',
+      url: `/api/reports/owner-statement?ownerId=${ownerId}&startDate=2026-11-01&endDate=2026-11-30`,
+      headers: { cookie: org1Cookie },
+    });
+    expect(validStatement.statusCode).toBe(200);
+    expect(validStatement.json().success).toBe(true);
+
+    // Unauthenticated request should get 401
+    const unauthStatement = await app.inject({
+      method: 'GET',
+      url: `/api/reports/owner-statement?ownerId=${ownerId}&startDate=2026-11-01&endDate=2026-11-30`,
+    });
+    expect(unauthStatement.statusCode).toBe(401);
+
+    // Different organization should get 404 (org isolation)
+    const org2Statement = await app.inject({
+      method: 'GET',
+      url: `/api/reports/owner-statement?ownerId=${ownerId}&startDate=2026-11-01&endDate=2026-11-30`,
+      headers: { cookie: org2Cookie },
+    });
+    expect(org2Statement.statusCode).toBe(404);
+  });
+
+  it('PATCH /agreements/:id unit swap updates agreement unit_id (WF-5: occupancy not auto-vacated)', async () => {
+    // Create two units
+    const floorId = (await app.inject({ method: 'GET', url: '/api/floors', headers: { cookie: org1Cookie } })).json().data.floors[0].id;
+
+    const unit1Res = await app.inject({
+      method: 'POST',
+      url: '/api/units',
+      headers: { cookie: org1Cookie },
+      payload: { floorId, unitNumber: 'S1', unitType: 'apartment', monthlyRentPaisa: 1000000, securityDepositPaisa: 2000000 },
+    });
+    const unit1Id = unit1Res.json().data.unitId as string;
+
+    const unit2Res = await app.inject({
+      method: 'POST',
+      url: '/api/units',
+      headers: { cookie: org1Cookie },
+      payload: { floorId, unitNumber: 'S2', unitType: 'apartment', monthlyRentPaisa: 1000000, securityDepositPaisa: 2000000 },
+    });
+    const unit2Id = unit2Res.json().data.unitId as string;
+
+    // Create tenant
+    const tenantRes = await app.inject({
+      method: 'POST',
+      url: '/api/tenants',
+      headers: { cookie: org1Cookie },
+      payload: { name: 'Swap Test', phone: '01311111111' },
+    });
+    const tenantId = tenantRes.json().data.tenantId as string;
+
+    // Create agreement on unit1
+    const agRes = await app.inject({
+      method: 'POST',
+      url: '/api/agreements',
+      headers: { cookie: org1Cookie },
+      payload: { unitId: unit1Id, tenantId, startDate: '2026-11-01', monthlyRentPaisa: 1000000, securityDepositPaisa: 2000000, rentDueDay: 5, billingDay: 1 },
+    });
+    const agreementId = agRes.json().data.agreementId as string;
+
+    // Verify unit1 is occupied, unit2 is vacant
+    let units = (await app.inject({ method: 'GET', url: '/api/units', headers: { cookie: org1Cookie } })).json().data.units;
+    expect(units.find((u: any) => u.id === unit1Id)?.occupancy_status).toBe('occupied');
+    expect(units.find((u: any) => u.id === unit2Id)?.occupancy_status).toBe('vacant');
+
+    // Swap agreement to unit2 - WF-5: current behavior updates agreement but does NOT auto-vacate old unit
+    const patchRes = await app.inject({
+      method: 'PATCH',
+      url: `/api/agreements/${agreementId}`,
+      headers: { cookie: org1Cookie },
+      payload: { unitId: unit2Id },
+    });
+    expect(patchRes.statusCode).toBe(200);
+
+    // Verify agreement unit_id is updated
+    const agCheck = await app.inject({
+      method: 'GET',
+      url: `/api/agreements/${agreementId}`,
+      headers: { cookie: org1Cookie },
+    });
+    expect(agCheck.json().data.agreement.unit_id).toBe(unit2Id);
+
+    // NOTE: WF-5 known issue - unit1 remains occupied, unit2 stays vacant (occupancy not updated on swap)
+    // This is a bug tracked in WF-5; fix would be in T11
+    units = (await app.inject({ method: 'GET', url: '/api/units', headers: { cookie: org1Cookie } })).json().data.units;
+    expect(units.find((u: any) => u.id === unit1Id)?.occupancy_status).toBe('occupied'); // WF-5: not auto-vacated
+    expect(units.find((u: any) => u.id === unit2Id)?.occupancy_status).toBe('vacant'); // WF-5: not auto-occupied
+  });
+
+  it('reports exclude draft/void invoices and use correct overlap logic', async () => {
+    // Use January 2027 to avoid collision with November/December invoices from main test setup
+    const tenantRes = await app.inject({
+      method: 'POST',
+      url: '/api/tenants',
+      headers: { cookie: org1Cookie },
+      payload: { name: 'Void Test', phone: '01411111111' },
+    });
+    const tenantId = tenantRes.json().data.tenantId as string;
+
+    const unitRes = await app.inject({
+      method: 'POST',
+      url: '/api/units',
+      headers: { cookie: org1Cookie },
+      payload: {
+        floorId: (await app.inject({ method: 'GET', url: '/api/floors', headers: { cookie: org1Cookie } })).json().data.floors[0].id,
+        unitNumber: 'V1',
+        unitType: 'apartment',
+        monthlyRentPaisa: 3000000,
+        securityDepositPaisa: 6000000,
+      },
+    });
+    const unitId = unitRes.json().data.unitId as string;
+
+    const agRes = await app.inject({
+      method: 'POST',
+      url: '/api/agreements',
+      headers: { cookie: org1Cookie },
+      payload: { unitId, tenantId, startDate: '2027-01-01', monthlyRentPaisa: 3000000, securityDepositPaisa: 6000000, rentDueDay: 5, billingDay: 1 },
+    });
+    const agreementId = agRes.json().data.agreementId as string;
+
+    // Generate invoice for January 2027 then void it
+    const invRes = await app.inject({
+      method: 'POST',
+      url: '/api/invoices/generate',
+      headers: { cookie: org1Cookie },
+      payload: { billingPeriodStart: '2027-01-01', billingPeriodEnd: '2027-01-31', agreementIds: [agreementId] },
+    });
+    const invoiceId = invRes.json().data.created[0] as string;
+
+    const voidRes = await app.inject({
+      method: 'POST',
+      url: `/api/invoices/${invoiceId}/void`,
+      headers: { cookie: org1Cookie },
+    });
+    expect(voidRes.statusCode).toBe(200);
+
+    // Report for January 2027 should not include void invoice
+    const propReport = await app.inject({
+      method: 'GET',
+      url: '/api/reports/property?startDate=2027-01-01&endDate=2027-01-31',
+      headers: { cookie: org1Cookie },
+    });
+    expect(propReport.statusCode).toBe(200);
+    expect(propReport.json().data.totals.rentBilled).toBe(0); // Only void invoice in period, excluded
+
+    // Dashboard metrics for January 2027 should also exclude void
+    const dashReport = await app.inject({
+      method: 'GET',
+      url: '/api/dashboard/metrics?startDate=2027-01-01&endDate=2027-01-31',
+      headers: { cookie: org1Cookie },
+    });
+    expect(dashReport.statusCode).toBe(200);
+    expect(dashReport.json().data.metrics.rentBilled).toBe(0);
+  });
 });

@@ -4,7 +4,7 @@ import { authApi, organizationApi } from '../utils/api';
 import { showToast } from '../components/Toaster';
 import { Modal } from '../components/Modal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { LoadingSpinner } from '../components/LoadingSpinner';
+import { PageSkeleton } from '../components/LoadingSpinner';
 
 interface Organization {
   id: string;
@@ -284,7 +284,7 @@ function ProfileTab({ user, currentOrg }: { user: any; currentOrg?: Organization
 }
 
 function OrganizationTab({ organizations, currentOrgId, onSwitch, loading }: { organizations: Organization[]; currentOrgId: string; onSwitch: (id: string) => void; loading: boolean }) {
-  if (loading) return <div className="flex justify-center py-12"><LoadingSpinner /></div>;
+  if (loading) return <PageSkeleton variant="settings" />;
 
   return (
     <div className="space-y-4">
@@ -326,7 +326,7 @@ function MembersTab({ members, userId, onInvite, onUpdate, onDelete, loading }: 
       </div>
 
       {loading ? (
-        <div className="flex justify-center py-12"><LoadingSpinner /></div>
+        <div className="flex justify-center py-12"><PageSkeleton variant="settings" /></div>
       ) : (
         <div className="space-y-3">
           {members.map((member) => (

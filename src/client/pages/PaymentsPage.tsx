@@ -7,9 +7,9 @@ import {
   generateId,
   getCurrentDateInDhaka,
 } from '../../shared/utils';
-import { LoadingSpinner } from '../components/LoadingSpinner';
 import { showToast } from '../components/Toaster';
-import { Modal } from '../components/Modal';
+import { PageSkeleton } from '../components/LoadingSpinner';
+import { Modal, FormField, FormGrid, FormSection, FormActions, Input, Select } from '../components/Modal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 
 interface Payment {
@@ -173,7 +173,7 @@ export function PaymentsPage() {
     ? invoices.filter((inv) => inv.tenant_id === paymentForm.tenantId)
     : invoices;
 
-  if (loading) return <LoadingSpinner />;
+  if (loading) return <PageSkeleton variant="payments" />;
 
   return (
     <div className="space-y-6">
@@ -278,57 +278,90 @@ export function PaymentsPage() {
       {/* Payment Modal */}
       <Modal isOpen={showModal} onClose={() => setShowModal(false)} title="Record Payment" size="lg">
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="form-row">
-            <div className="form-group">
-              <label htmlFor="tenantId" className="label">Tenant *</label>
-              <select id="tenantId" className="input" value={paymentForm.tenantId} onChange={(e: Event) => handleTenantChange((e.currentTarget as HTMLSelectElement).value)} required>
-                {tenants.map((t) => <option key={t.id} value={t.id}>{t.name} - {t.phone}</option>)}
-              </select>
-            </div>
-            <div className="form-group">
-              <label htmlFor="invoiceId" className="label">Unpaid Invoice *</label>
-              <select id="invoiceId" className="input" value={paymentForm.invoiceId} onChange={(e: Event) => handleInvoiceChange((e.currentTarget as HTMLSelectElement).value)} required>
-                <option value="">Select unpaid invoice</option>
-                {(tenantInvoices.length > 0 ? tenantInvoices : invoices).map((inv) => (
-                  <option key={inv.id} value={inv.id}>
-                    {inv.tenant_name} · Unit {inv.unit_number} · {formatDate(inv.billing_period_start)} · Due {formatCurrency(inv.outstanding_paisa)}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-          <div className="form-row">
-            <div className="form-group">
-              <label htmlFor="amountPaisa" className="label">Amount (৳) *</label>
-              <input id="amountPaisa" type="number" className="input" value={paymentForm.amountPaisa / 100} onChange={(e: Event) => setPaymentForm({ ...paymentForm, amountPaisa: Math.round((parseFloat((e.currentTarget as HTMLInputElement).value) || 0) * 100) })} placeholder="10000" required min="1" step="1" />
-            </div>
-            <div className="form-group">
-              <label htmlFor="paymentMethod" className="label">Payment Method *</label>
-              <select id="paymentMethod" className="input" value={paymentForm.paymentMethod} onChange={(e: Event) => setPaymentForm({ ...paymentForm, paymentMethod: (e.currentTarget as HTMLSelectElement).value })} required>
-                <option value="cash">Cash</option>
-                <option value="bank">Bank Transfer</option>
-                <option value="bkash">bKash</option>
-                <option value="nagad">Nagad</option>
-                <option value="other">Other</option>
-              </select>
-            </div>
-          </div>
-          <div className="form-row">
-            <div className="form-group">
-              <label htmlFor="transactionReference" className="label">Transaction Reference</label>
-              <input id="transactionReference" type="text" className="input" value={paymentForm.transactionReference} onChange={(e: Event) => setPaymentForm({ ...paymentForm, transactionReference: (e.currentTarget as HTMLInputElement).value })} placeholder="TXN123456" />
-            </div>
-            <div className="form-group">
-              <label htmlFor="paidAt" className="label">Payment Date *</label>
-              <input id="paidAt" type="date" className="input" value={paymentForm.paidAt} onChange={(e: Event) => setPaymentForm({ ...paymentForm, paidAt: (e.currentTarget as HTMLInputElement).value })} required />
-            </div>
-          </div>
-          <div className="flex justify-end gap-3 pt-4">
+          <FormSection title="Payment Details">
+            <FormGrid columns={2}>
+              <FormField label="Tenant" required>
+                <Select
+                  id="tenantId"
+                  value={paymentForm.tenantId}
+                  onChange={(e: Event) => handleTenantChange((e.currentTarget as HTMLSelectElement).value)}
+                  required
+                >
+                  {tenants.map((t) => <option key={t.id} value={t.id}>{t.name} - {t.phone}</option>)}
+                </Select>
+              </FormField>
+              <FormField label="Unpaid Invoice" required>
+                <Select
+                  id="invoiceId"
+                  value={paymentForm.invoiceId}
+                  onChange={(e: Event) => handleInvoiceChange((e.currentTarget as HTMLSelectElement).value)}
+                  required
+                >
+                  <option value="">Select unpaid invoice</option>
+                  {(tenantInvoices.length > 0 ? tenantInvoices : invoices).map((inv) => (
+                    <option key={inv.id} value={inv.id}>
+                      {inv.tenant_name} · Unit {inv.unit_number} · {formatDate(inv.billing_period_start)} · Due {formatCurrency(inv.outstanding_paisa)}
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+            </FormGrid>
+            <FormGrid columns={2}>
+              <FormField label="Amount (৳)" required hint="Enter amount in Taka">
+                <Input
+                  id="amountPaisa"
+                  type="number"
+                  value={paymentForm.amountPaisa / 100}
+                  onChange={(e: Event) => setPaymentForm({ ...paymentForm, amountPaisa: Math.round((parseFloat((e.currentTarget as HTMLInputElement).value) || 0) * 100) })}
+                  placeholder="10000"
+                  required
+                  min="1"
+                  step="1"
+                />
+              </FormField>
+              <FormField label="Payment Method" required>
+                <Select
+                  id="paymentMethod"
+                  value={paymentForm.paymentMethod}
+                  onChange={(e: Event) => setPaymentForm({ ...paymentForm, paymentMethod: (e.currentTarget as HTMLSelectElement).value })}
+                  required
+                >
+                  <option value="cash">Cash</option>
+                  <option value="bank">Bank Transfer</option>
+                  <option value="bkash">bKash</option>
+                  <option value="nagad">Nagad</option>
+                  <option value="other">Other</option>
+                </Select>
+              </FormField>
+            </FormGrid>
+            <FormGrid columns={2}>
+              <FormField label="Transaction Reference" hint="Optional reference number">
+                <Input
+                  id="transactionReference"
+                  type="text"
+                  value={paymentForm.transactionReference}
+                  onChange={(e: Event) => setPaymentForm({ ...paymentForm, transactionReference: (e.currentTarget as HTMLInputElement).value })}
+                  placeholder="TXN123456"
+                />
+              </FormField>
+              <FormField label="Payment Date" required>
+                <Input
+                  id="paidAt"
+                  type="date"
+                  value={paymentForm.paidAt}
+                  onChange={(e: Event) => setPaymentForm({ ...paymentForm, paidAt: (e.currentTarget as HTMLInputElement).value })}
+                  required
+                />
+              </FormField>
+            </FormGrid>
+          </FormSection>
+
+          <FormActions>
             <button type="button" onClick={() => setShowModal(false)} className="btn-secondary" disabled={submitting}>Cancel</button>
             <button type="submit" className="btn-primary" disabled={submitting || !paymentForm.invoiceId}>
               {submitting ? 'Recording...' : 'Record Payment'}
             </button>
-          </div>
+          </FormActions>
         </form>
       </Modal>
 

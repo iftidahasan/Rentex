@@ -1,7 +1,9 @@
-import { useState, useEffect } from 'preact/hooks';
+import { useState, useEffect, useCallback } from 'preact/hooks';
 import { ComponentChildren } from 'preact';
 import { useAuth } from '../hooks/useAuth';
 import { authApi } from '../utils/api';
+import { CommandPalette, useCommandPalette } from './CommandPalette';
+import { showToast } from './Toaster';
 import clsx from 'clsx';
 
 const navigation = [
@@ -27,6 +29,162 @@ export function Layout({ children }: { children: ComponentChildren }) {
     return localStorage.getItem('rentex-theme') === 'dark';
   });
   const [currentPath, setCurrentPath] = useState(typeof window !== 'undefined' ? window.location.pathname : '/');
+
+  // Command Palette
+  const { isOpen: paletteOpen, open: openPalette, close: closePalette, toggle: togglePalette, registerActions } = useCommandPalette();
+
+  // Register command palette actions based on current user/context
+  useEffect(() => {
+    const actions = [
+      {
+        id: 'generate-rent',
+        label: 'Generate Rent',
+        description: 'Generate monthly rent invoices for active agreements',
+        icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v6m0 0H9m3-3l3 3-3 3" /></svg>`,
+        keywords: ['rent', 'invoice', 'generate', 'monthly', 'billing'],
+        category: 'action' as const,
+        perform: () => { window.location.href = '/invoices'; },
+        shortcut: 'G R'
+      },
+      {
+        id: 'record-payment',
+        label: 'Record Payment',
+        description: 'Record a payment against an invoice',
+        icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>`,
+        keywords: ['payment', 'pay', 'record', 'collect', 'money'],
+        category: 'action' as const,
+        perform: () => { window.location.href = '/payments'; },
+        shortcut: 'G P'
+      },
+      {
+        id: 'add-tenant',
+        label: 'Add Tenant',
+        description: 'Register a new tenant',
+        icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>`,
+        keywords: ['tenant', 'add', 'create', 'register', 'new'],
+        category: 'action' as const,
+        perform: () => { window.location.href = '/tenants'; },
+        shortcut: 'G T'
+      },
+      {
+        id: 'add-property',
+        label: 'Add Property',
+        description: 'Create a new property',
+        icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>`,
+        keywords: ['property', 'add', 'create', 'building', 'portfolio'],
+        category: 'action' as const,
+        perform: () => { window.location.href = '/properties'; },
+      },
+      {
+        id: 'view-reports',
+        label: 'View Reports',
+        description: 'Open financial reports and analytics',
+        icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>`,
+        keywords: ['reports', 'analytics', 'financial', 'dashboard', 'charts'],
+        category: 'navigation' as const,
+        perform: () => { window.location.href = '/reports'; },
+      },
+      {
+        id: 'settings',
+        label: 'Settings',
+        description: 'Manage organization, members, and preferences',
+        icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>`,
+        keywords: ['settings', 'preferences', 'organization', 'members', 'config'],
+        category: 'navigation' as const,
+        perform: () => { window.location.href = '/settings'; },
+      },
+      {
+        id: 'dashboard',
+        label: 'Dashboard',
+        description: 'Go to portfolio overview dashboard',
+        icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg>`,
+        keywords: ['dashboard', 'home', 'overview', 'portfolio', 'kpi'],
+        category: 'navigation' as const,
+        perform: () => { window.location.href = '/'; },
+        shortcut: 'G D'
+      },
+      {
+        id: 'agreements',
+        label: 'Agreements',
+        description: 'Manage rental agreements',
+        icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>`,
+        keywords: ['agreements', 'lease', 'contract', 'rental', 'tenancy'],
+        category: 'navigation' as const,
+        perform: () => { window.location.href = '/agreements'; },
+      },
+      {
+        id: 'expenses',
+        label: 'Expenses',
+        description: 'Record and view expenses',
+        icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z" /></svg>`,
+        keywords: ['expenses', 'costs', 'spending', 'operating', 'bills'],
+        category: 'navigation' as const,
+        perform: () => { window.location.href = '/expenses'; },
+      },
+      {
+        id: 'units',
+        label: 'Units',
+        description: 'Manage rental units and floors',
+        icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 7a2 2 0 012-2h12a2 2 0 012 2v12H4V7zm4 4h2m4 0h2m-8 4h2m4 0h2" /></svg>`,
+        keywords: ['units', 'floors', 'rooms', 'apartments', 'occupancy'],
+        category: 'navigation' as const,
+        perform: () => { window.location.href = '/units'; },
+      },
+    ];
+
+    // Add org switch actions if multiple orgs
+    if (organizations.length > 1) {
+      organizations.forEach((org) => {
+        actions.push({
+          id: `switch-org-${org.id}`,
+          label: `Switch to ${org.name}`,
+          description: `${org.type === 'individual_landlord' ? 'Landlord' : 'Management Co.'}`,
+          icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" /></svg>`,
+          keywords: ['switch', 'organization', 'org', org.name.toLowerCase()],
+          category: 'action' as const,
+          perform: () => { handleSwitchOrg(org.id); },
+        });
+      });
+    }
+
+    registerActions(actions);
+  }, [user?.organization_id, organizations, registerActions, handleSwitchOrg]);
+
+  // Global keyboard shortcut for Command Palette (⌘K / Ctrl+K)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // ⌘K or Ctrl+K
+      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+        e.preventDefault();
+        togglePalette();
+      }
+      // ? for shortcuts help
+      if (e.key === '?' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const activeElement = document.activeElement as HTMLElement | null;
+        if (activeElement && (activeElement.tagName === 'INPUT' || activeElement.tagName === 'TEXTAREA' || activeElement.isContentEditable)) {
+          return;
+        }
+        e.preventDefault();
+        showToast({
+          type: 'info',
+          title: 'Keyboard Shortcuts',
+          message: '⌘K - Command Palette · G D - Dashboard · G R - Generate Rent · G P - Payment · G T - Tenant · J/K - Navigate rows · Enter - Select · Esc - Close',
+        });
+      }
+      // Global shortcuts
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey) {
+        switch (e.key.toLowerCase()) {
+          case 'd': e.preventDefault(); window.location.href = '/'; break;
+          case 'r': e.preventDefault(); window.location.href = '/invoices'; break;
+          case 'p': e.preventDefault(); window.location.href = '/payments'; break;
+          case 't': e.preventDefault(); window.location.href = '/tenants'; break;
+        }
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [togglePalette]);
 
   useEffect(() => {
     const handlePopState = () => setCurrentPath(window.location.pathname);
@@ -236,6 +394,13 @@ export function Layout({ children }: { children: ComponentChildren }) {
           {children}
         </main>
       </div>
+
+      {/* Command Palette */}
+      <CommandPalette
+        isOpen={paletteOpen}
+        onClose={closePalette}
+        actions={[]}
+      />
     </div>
   );
 }

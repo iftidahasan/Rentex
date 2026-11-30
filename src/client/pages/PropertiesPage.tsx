@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'preact/hooks';
 import { propertyApi, ownerApi, buildingApi, floorApi } from '../utils/api';
-import { LoadingSpinner } from '../components/LoadingSpinner';
 import { showToast } from '../components/Toaster';
-import { Modal } from '../components/Modal';
+import { PageSkeleton } from '../components/LoadingSpinner';
+import { Modal, FormField, FormGrid, FormSection, FormActions, Input, Select, Textarea } from '../components/Modal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 
 interface Property {
@@ -308,7 +308,7 @@ export function PropertiesPage() {
     }
   };
 
-  if (loading) return <LoadingSpinner />;
+  if (loading) return <PageSkeleton variant="properties" />;
 
   return (
     <div className="space-y-6">
@@ -497,82 +497,142 @@ export function PropertiesPage() {
       {/* Property Modal */}
       <Modal isOpen={showPropertyModal} onClose={() => setShowPropertyModal(false)} title={editingProperty ? 'Edit Property' : 'Add Property'}>
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="form-group">
-            <label htmlFor="ownerId" className="label">Owner *</label>
-            <select id="ownerId" className="input" value={propertyForm.ownerId} onChange={(e: Event) => setPropertyForm({ ...propertyForm, ownerId: (e.currentTarget as HTMLSelectElement).value })} required>
-              {owners.map((owner) => (
-                <option key={owner.id} value={owner.id}>{owner.name}</option>
-              ))}
-            </select>
-          </div>
-          <div className="form-group">
-            <label htmlFor="name" className="label">Property Name *</label>
-            <input id="name" type="text" className="input" value={propertyForm.name} onChange={(e: Event) => setPropertyForm({ ...propertyForm, name: (e.currentTarget as HTMLInputElement).value })} placeholder="Gulshan Heights" required />
-          </div>
-          <div className="form-group">
-            <label htmlFor="propertyType" className="label">Property Type *</label>
-            <select id="propertyType" className="input" value={propertyForm.propertyType} onChange={(e: Event) => setPropertyForm({ ...propertyForm, propertyType: (e.currentTarget as HTMLSelectElement).value })} required>
-              <option value="residential">Residential</option>
-              <option value="commercial">Commercial</option>
-              <option value="mixed">Mixed Use</option>
-            </select>
-          </div>
-          <div className="form-group">
-            <label htmlFor="address" className="label">Address *</label>
-            <textarea id="address" className="input" rows={3} value={propertyForm.address} onChange={(e: Event) => setPropertyForm({ ...propertyForm, address: (e.currentTarget as HTMLTextAreaElement).value })} placeholder="House 12, Road 45, Gulshan-1, Dhaka-1212" required />
-          </div>
-          <div className="form-group">
-            <label htmlFor="status" className="label">Status</label>
-            <select id="status" className="input" value={propertyForm.status} onChange={(e: Event) => setPropertyForm({ ...propertyForm, status: (e.currentTarget as HTMLSelectElement).value })}>
-              <option value="active">Active</option>
-              <option value="inactive">Inactive</option>
-              <option value="under_construction">Under Construction</option>
-            </select>
-          </div>
-          <div className="flex justify-end gap-3 pt-4">
+          <FormSection title="Property Information">
+            <FormField label="Owner" required>
+              <Select
+                id="ownerId"
+                value={propertyForm.ownerId}
+                onChange={(e: Event) => setPropertyForm({ ...propertyForm, ownerId: (e.currentTarget as HTMLSelectElement).value })}
+                required
+              >
+                {owners.map((owner) => (
+                  <option key={owner.id} value={owner.id}>{owner.name}</option>
+                ))}
+              </Select>
+            </FormField>
+            <FormField label="Property Name" required>
+              <Input
+                id="name"
+                type="text"
+                value={propertyForm.name}
+                onChange={(e: Event) => setPropertyForm({ ...propertyForm, name: (e.currentTarget as HTMLInputElement).value })}
+                placeholder="Gulshan Heights"
+                required
+              />
+            </FormField>
+            <FormField label="Property Type" required>
+              <Select
+                id="propertyType"
+                value={propertyForm.propertyType}
+                onChange={(e: Event) => setPropertyForm({ ...propertyForm, propertyType: (e.currentTarget as HTMLSelectElement).value })}
+                required
+              >
+                <option value="residential">Residential</option>
+                <option value="commercial">Commercial</option>
+                <option value="mixed">Mixed Use</option>
+              </Select>
+            </FormField>
+            <FormField label="Address" required>
+              <Textarea
+                id="address"
+                rows={3}
+                value={propertyForm.address}
+                onChange={(e: Event) => setPropertyForm({ ...propertyForm, address: (e.currentTarget as HTMLTextAreaElement).value })}
+                placeholder="House 12, Road 45, Gulshan-1, Dhaka-1212"
+                required
+              />
+            </FormField>
+            <FormField label="Status">
+              <Select
+                id="status"
+                value={propertyForm.status}
+                onChange={(e: Event) => setPropertyForm({ ...propertyForm, status: (e.currentTarget as HTMLSelectElement).value })}
+              >
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+                <option value="under_construction">Under Construction</option>
+              </Select>
+            </FormField>
+          </FormSection>
+
+          <FormActions>
             <button type="button" onClick={() => setShowPropertyModal(false)} className="btn-secondary">Cancel</button>
             <button type="submit" className="btn-primary">{editingProperty ? 'Update' : 'Create'}</button>
-          </div>
+          </FormActions>
         </form>
       </Modal>
 
       {/* Building Modal */}
       <Modal isOpen={showBuildingModal} onClose={() => setShowBuildingModal(false)} title={editingBuilding ? 'Edit Building' : 'Add Building'}>
         <form onSubmit={handleBuildingSubmit} className="space-y-4">
-          <div className="form-group">
-            <label htmlFor="buildingName" className="label">Building Name *</label>
-            <input id="buildingName" type="text" className="input" value={buildingForm.name} onChange={(e: Event) => setBuildingForm({ ...buildingForm, name: (e.currentTarget as HTMLInputElement).value })} placeholder="Tower A" required />
-          </div>
-          <div className="form-group">
-            <label htmlFor="buildingAddress" className="label">Building Address (optional)</label>
-            <input id="buildingAddress" type="text" className="input" value={buildingForm.address} onChange={(e: Event) => setBuildingForm({ ...buildingForm, address: (e.currentTarget as HTMLInputElement).value })} placeholder="Block C, Plot 12" />
-          </div>
-          <div className="form-group">
-            <label htmlFor="buildingNotes" className="label">Notes (optional)</label>
-            <textarea id="buildingNotes" className="input" rows={2} value={buildingForm.notes} onChange={(e: Event) => setBuildingForm({ ...buildingForm, notes: (e.currentTarget as HTMLTextAreaElement).value })} />
-          </div>
-          <div className="flex justify-end gap-3 pt-4">
+          <FormSection title="Building Information">
+            <FormField label="Building Name" required>
+              <Input
+                id="buildingName"
+                type="text"
+                value={buildingForm.name}
+                onChange={(e: Event) => setBuildingForm({ ...buildingForm, name: (e.currentTarget as HTMLInputElement).value })}
+                placeholder="Tower A"
+                required
+              />
+            </FormField>
+            <FormField label="Building Address (optional)">
+              <Input
+                id="buildingAddress"
+                type="text"
+                value={buildingForm.address}
+                onChange={(e: Event) => setBuildingForm({ ...buildingForm, address: (e.currentTarget as HTMLInputElement).value })}
+                placeholder="Block C, Plot 12"
+              />
+            </FormField>
+            <FormField label="Notes (optional)">
+              <Textarea
+                id="buildingNotes"
+                rows={2}
+                value={buildingForm.notes}
+                onChange={(e: Event) => setBuildingForm({ ...buildingForm, notes: (e.currentTarget as HTMLTextAreaElement).value })}
+              />
+            </FormField>
+          </FormSection>
+
+          <FormActions>
             <button type="button" onClick={() => setShowBuildingModal(false)} className="btn-secondary">Cancel</button>
             <button type="submit" className="btn-primary">{editingBuilding ? 'Update' : 'Add Building'}</button>
-          </div>
+          </FormActions>
         </form>
       </Modal>
 
       {/* Floor Modal */}
       <Modal isOpen={showFloorModal} onClose={() => setShowFloorModal(false)} title="Add Floor">
         <form onSubmit={handleFloorSubmit} className="space-y-4">
-          <div className="form-group">
-            <label htmlFor="floorLabel" className="label">Floor Label *</label>
-            <input id="floorLabel" type="text" className="input" value={floorForm.floorLabel} onChange={(e: Event) => setFloorForm({ ...floorForm, floorLabel: (e.currentTarget as HTMLInputElement).value })} placeholder="1st Floor" required />
-          </div>
-          <div className="form-group">
-            <label htmlFor="sortOrder" className="label">Sort Order</label>
-            <input id="sortOrder" type="number" className="input" value={floorForm.sortOrder} onChange={(e: Event) => setFloorForm({ ...floorForm, sortOrder: parseInt((e.currentTarget as HTMLInputElement).value, 10) || 0 })} min="0" />
-          </div>
-          <div className="flex justify-end gap-3 pt-4">
+          <FormSection title="Floor Information">
+            <FormGrid columns={2}>
+              <FormField label="Floor Label" required>
+                <Input
+                  id="floorLabel"
+                  type="text"
+                  value={floorForm.floorLabel}
+                  onChange={(e: Event) => setFloorForm({ ...floorForm, floorLabel: (e.currentTarget as HTMLInputElement).value })}
+                  placeholder="1st Floor"
+                  required
+                />
+              </FormField>
+              <FormField label="Sort Order">
+                <Input
+                  id="sortOrder"
+                  type="number"
+                  value={floorForm.sortOrder}
+                  onChange={(e: Event) => setFloorForm({ ...floorForm, sortOrder: parseInt((e.currentTarget as HTMLInputElement).value, 10) || 0 })}
+                  min="0"
+                />
+              </FormField>
+            </FormGrid>
+          </FormSection>
+
+          <FormActions>
             <button type="button" onClick={() => setShowFloorModal(false)} className="btn-secondary">Cancel</button>
             <button type="submit" className="btn-primary">Add Floor</button>
-          </div>
+          </FormActions>
         </form>
       </Modal>
 
@@ -609,27 +669,48 @@ export function PropertiesPage() {
             <h4 className="font-medium text-gray-900 dark:text-white">
               {editingOwner ? `Edit Owner: ${editingOwner.name}` : 'Add New Owner'}
             </h4>
-            <div className="form-row">
-              <div className="form-group">
-                <label htmlFor="ownerName" className="label">Name *</label>
-                <input id="ownerName" type="text" className="input" value={ownerForm.name} onChange={(e: Event) => setOwnerForm({ ...ownerForm, name: (e.currentTarget as HTMLInputElement).value })} placeholder="Md. Rahman" required />
-              </div>
-              <div className="form-group">
-                <label htmlFor="ownerPhone" className="label">Phone *</label>
-                <input id="ownerPhone" type="tel" className="input" value={ownerForm.phone} onChange={(e: Event) => setOwnerForm({ ...ownerForm, phone: (e.currentTarget as HTMLInputElement).value })} placeholder="+8801712345678" required />
-              </div>
-            </div>
-            <div className="form-row">
-              <div className="form-group">
-                <label htmlFor="ownerEmail" className="label">Email</label>
-                <input id="ownerEmail" type="email" className="input" value={ownerForm.email} onChange={(e: Event) => setOwnerForm({ ...ownerForm, email: (e.currentTarget as HTMLInputElement).value })} placeholder="owner@example.com" />
-              </div>
-              <div className="form-group">
-                <label htmlFor="ownerNotes" className="label">Notes</label>
-                <input id="ownerNotes" type="text" className="input" value={ownerForm.notes} onChange={(e: Event) => setOwnerForm({ ...ownerForm, notes: (e.currentTarget as HTMLInputElement).value })} />
-              </div>
-            </div>
-            <div className="flex justify-end gap-2">
+            <FormGrid columns={2}>
+              <FormField label="Name" required>
+                <Input
+                  id="ownerName"
+                  type="text"
+                  value={ownerForm.name}
+                  onChange={(e: Event) => setOwnerForm({ ...ownerForm, name: (e.currentTarget as HTMLInputElement).value })}
+                  placeholder="Md. Rahman"
+                  required
+                />
+              </FormField>
+              <FormField label="Phone" required hint="Bangladesh format: +8801XXXXXXXXX or 01XXXXXXXXX">
+                <Input
+                  id="ownerPhone"
+                  type="tel"
+                  value={ownerForm.phone}
+                  onChange={(e: Event) => setOwnerForm({ ...ownerForm, phone: (e.currentTarget as HTMLInputElement).value })}
+                  placeholder="+8801712345678"
+                  required
+                />
+              </FormField>
+            </FormGrid>
+            <FormGrid columns={2}>
+              <FormField label="Email">
+                <Input
+                  id="ownerEmail"
+                  type="email"
+                  value={ownerForm.email}
+                  onChange={(e: Event) => setOwnerForm({ ...ownerForm, email: (e.currentTarget as HTMLInputElement).value })}
+                  placeholder="owner@example.com"
+                />
+              </FormField>
+              <FormField label="Notes">
+                <Input
+                  id="ownerNotes"
+                  type="text"
+                  value={ownerForm.notes}
+                  onChange={(e: Event) => setOwnerForm({ ...ownerForm, notes: (e.currentTarget as HTMLInputElement).value })}
+                />
+              </FormField>
+            </FormGrid>
+            <FormActions>
               {editingOwner && (
                 <button
                   type="button"
@@ -643,7 +724,7 @@ export function PropertiesPage() {
                 </button>
               )}
               <button type="submit" className="btn-primary">{editingOwner ? 'Update Owner' : 'Add Owner'}</button>
-            </div>
+            </FormActions>
           </form>
         </div>
       </Modal>

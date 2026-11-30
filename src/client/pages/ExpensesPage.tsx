@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'preact/hooks';
 import { expenseApi, propertyApi, unitApi } from '../utils/api';
 import { formatCurrency, formatDate, getCurrentDateInDhaka, takaInputToPaisa } from '../../shared/utils';
-import { LoadingSpinner } from '../components/LoadingSpinner';
 import { showToast } from '../components/Toaster';
+import { PageSkeleton } from '../components/LoadingSpinner';
 import { Modal } from '../components/Modal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 
@@ -173,7 +173,7 @@ export function ExpensesPage() {
 
   const propertyUnits = units.filter((u) => u.property_id === expenseForm.propertyId);
 
-  if (loading) return <LoadingSpinner />;
+  if (loading) return <PageSkeleton variant="expenses" />;
 
   return (
     <div className="space-y-6">

@@ -9,9 +9,11 @@ import {
   getMonthEnd,
 } from '../../shared/utils';
 import { buildWhatsAppUrl } from '../../shared/reminders';
-import { LoadingSpinner } from '../components/LoadingSpinner';
 import { showToast } from '../components/Toaster';
-import { Modal } from '../components/Modal';
+import { PageSkeleton } from '../components/LoadingSpinner';
+import { Modal, FormField, FormGrid, FormSection, FormActions, Input, Select, Textarea, RadioGroup } from '../components/Modal';
+import { InlineActionRow, ExpandablePaymentForm, ExpandableReminderForm } from '../components/InlineActionRow';
+import { EmptyState, EmptyIllustrations } from '../components/EmptyState';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 
 interface Invoice {
@@ -192,12 +194,13 @@ export function InvoicesPage() {
     }
   };
 
-  const handleLanguageChange = (lang: 'en' | 'bn') => {
+  const handleLanguageChange = (lang: string) => {
     if (!reminderContext?.templates) return;
     setBlockedWhatsappUrl(null);
+    const validLang = lang === 'bn' ? 'bn' : 'en';
     setReminderForm({
-      language: lang,
-      messageText: reminderContext.templates[lang] || reminderForm.messageText,
+      language: validLang,
+      messageText: reminderContext.templates[validLang] || reminderForm.messageText,
     });
   };
 
@@ -253,7 +256,7 @@ export function InvoicesPage() {
     return eligibleStatuses.includes(invoice.status) && invoice.outstanding_paisa > 0;
   };
 
-  if (loading) return <LoadingSpinner />;
+  if (loading) return <PageSkeleton variant="invoices" />;
 
   return (
     <div className="space-y-6">
@@ -306,12 +309,74 @@ export function InvoicesPage() {
                 <th>Paid</th>
                 <th>Outstanding</th>
                 <th>Status</th>
-                <th className="w-20">Actions</th>
+                <th className="w-48">Actions</th>
               </tr>
             </thead>
             <tbody>
               {invoices.map((invoice) => (
-                <tr key={invoice.id}>
+                <InlineActionRow
+                  key={invoice.id}
+                  rowId={invoice.id}
+                  primaryAction={
+                    canRemind(invoice) ? {
+                      label: 'Remind',
+                      icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg>`,
+                      onClick: () => openReminderModal(invoice),
+                      className: 'bg-green-600 text-white hover:bg-green-700',
+                    } : undefined
+                  }
+                  secondaryActions={[
+                    {
+                      label: 'View Details',
+                      icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>`,
+                      onClick: () => openDetailModal(invoice.id),
+                    },
+                    ...(canRemind(invoice) ? [] : [{
+                      label: 'Record Payment',
+                      icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>`,
+                      onClick: () => {
+                        setShowDetailModal(false);
+                        // Navigate to payments with invoice pre-selected
+                        window.location.href = `/payments?invoice=${invoice.id}`;
+                      },
+                    }]),
+                  ]}
+                  expandContent={canRemind(invoice) ? (onClose) => (
+                    <ExpandableReminderForm
+                      invoice={{
+                        id: invoice.id,
+                        tenant_name: invoice.tenant_name,
+                        tenant_phone: '',
+                        unit_number: invoice.unit_number,
+                        building_name: invoice.building_name,
+                        property_name: invoice.property_name,
+                        outstanding_paisa: invoice.outstanding_paisa,
+                        due_date: invoice.due_date,
+                        status: invoice.status,
+                      }}
+                      reminderContext={{ phone: { valid: false, normalized: '', display: '', error: 'Load reminder to see phone' }, templates: { en: '', bn: '' } }}
+                      onSend={async () => {}}
+                      onCancel={onClose}
+                    />
+                  ) : invoice.outstanding_paisa > 0 ? (onClose) => (
+                    <ExpandablePaymentForm
+                      invoice={{
+                        id: invoice.id,
+                        tenant_name: invoice.tenant_name,
+                        unit_number: invoice.unit_number,
+                        building_name: invoice.building_name,
+                        property_name: invoice.property_name,
+                        outstanding_paisa: invoice.outstanding_paisa,
+                        total_paisa: invoice.total_paisa,
+                        paid_paisa: invoice.paid_paisa,
+                        due_date: invoice.due_date,
+                        status: invoice.status,
+                      }}
+                      onSubmit={async () => {}}
+                      onCancel={onClose}
+                    />
+                  ) : undefined}
+                >
                   <td className="font-mono text-sm">{invoice.id.slice(0, 8)}...</td>
                   <td>
                     <div className="font-medium">{invoice.tenant_name}</div>
@@ -325,31 +390,18 @@ export function InvoicesPage() {
                     {formatCurrency(invoice.outstanding_paisa)}
                   </td>
                   <td><span className={`badge ${getStatusBadge(invoice.status)}`}>{invoice.status}</span></td>
-                  <td>
-                    <div className="flex items-center gap-1">
-                      <button type="button" onClick={() => openDetailModal(invoice.id)} className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-800" aria-label="View invoice details" title="View details">
-                        <EyeIcon className="w-4 h-4 text-gray-500" />
-                      </button>
-                      {canRemind(invoice) && (
-                        <button
-                          type="button"
-                          onClick={() => openReminderModal(invoice)}
-                          className="p-1.5 rounded hover:bg-green-100 dark:hover:bg-green-900/30 text-green-600 dark:text-green-400"
-                          aria-label="Send WhatsApp reminder"
-                          title="Remind via WhatsApp"
-                          disabled={reminderLoading}
-                        >
-                          <MessageIcon className="w-4 h-4" />
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
+                </InlineActionRow>
               ))}
               {invoices.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="text-center py-12 text-gray-500 dark:text-gray-400">
-                    No invoices found. Click "Generate Rent" to create invoices.
+                  <td colSpan={9} className="py-12">
+                    <EmptyState
+                      illustration={EmptyIllustrations.Invoices}
+                      title="No invoices found"
+                      description="Generate rent for active agreements to create invoices."
+                      primaryAction={{ label: 'Generate Rent', onClick: () => setShowGenerateModal(true) }}
+                      secondaryAction={{ label: 'View Agreements', onClick: () => window.location.href = '/agreements' }}
+                    />
                   </td>
                 </tr>
               )}
@@ -361,7 +413,7 @@ export function InvoicesPage() {
       {/* Invoice Detail Modal */}
       <Modal isOpen={showDetailModal} onClose={() => setShowDetailModal(false)} title="Invoice Details" size="lg">
         {detailLoading ? (
-          <div className="flex justify-center py-12"><LoadingSpinner /></div>
+          <div className="flex justify-center py-12"><PageSkeleton variant="default" /></div>
         ) : detailData ? (
           <div className="space-y-5">
             <div className="p-4 bg-gray-50 dark:bg-gray-900/40 rounded-lg grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
@@ -444,19 +496,31 @@ export function InvoicesPage() {
 
       {/* Generate Modal */}
       <Modal isOpen={showGenerateModal} onClose={() => setShowGenerateModal(false)} title="Generate Monthly Rent Invoices" size="lg">
-        <div className="space-y-4">
-          <div className="form-row">
-            <div className="form-group">
-              <label htmlFor="billingPeriodStart" className="label">Billing Period Start *</label>
-              <input id="billingPeriodStart" type="date" className="input" value={generateForm.billingPeriodStart} onChange={(e: Event) => setGenerateForm({ ...generateForm, billingPeriodStart: (e.currentTarget as HTMLInputElement).value })} required />
-            </div>
-            <div className="form-group">
-              <label htmlFor="billingPeriodEnd" className="label">Billing Period End *</label>
-              <input id="billingPeriodEnd" type="date" className="input" value={generateForm.billingPeriodEnd} onChange={(e: Event) => setGenerateForm({ ...generateForm, billingPeriodEnd: (e.currentTarget as HTMLInputElement).value })} required />
-            </div>
-          </div>
-          <div className="form-group">
-            <label className="label">Select Agreements *</label>
+        <FormSection title="Billing Period">
+          <FormGrid columns={2}>
+            <FormField label="Billing Period Start" required hint="First day of the billing month">
+              <Input
+                id="billingPeriodStart"
+                type="date"
+                value={generateForm.billingPeriodStart}
+                onChange={(e: Event) => setGenerateForm({ ...generateForm, billingPeriodStart: (e.currentTarget as HTMLInputElement).value })}
+                required
+              />
+            </FormField>
+            <FormField label="Billing Period End" required hint="Last day of the billing month">
+              <Input
+                id="billingPeriodEnd"
+                type="date"
+                value={generateForm.billingPeriodEnd}
+                onChange={(e: Event) => setGenerateForm({ ...generateForm, billingPeriodEnd: (e.currentTarget as HTMLInputElement).value })}
+                required
+              />
+            </FormField>
+          </FormGrid>
+        </FormSection>
+
+        <FormSection title="Select Agreements">
+          <FormField label="Active Agreements" required>
             <div className="max-h-60 overflow-y-auto border border-gray-200 dark:border-gray-700 rounded-lg p-2 space-y-2">
               {agreements.map((agreement) => (
                 <label key={agreement.id} className="flex items-center gap-2 cursor-pointer">
@@ -478,47 +542,60 @@ export function InvoicesPage() {
                 <p className="text-sm text-gray-500 dark:text-gray-400">No active agreements available</p>
               )}
             </div>
-          </div>
-          {previewData.length > 0 && (
-            <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
-              <h4 className="font-medium mb-2">Preview</h4>
-              <div className="max-h-40 overflow-y-auto space-y-1 text-sm">
-                {previewData.map((item, i) => (
-                  <div key={i} className="flex items-center justify-between p-2 bg-gray-50 dark:bg-gray-800 rounded">
-                    <span>{item.tenantName} - {item.unitNumber}</span>
-                    <span className="font-medium money">{formatCurrency(item.totalPaisa)}</span>
-                    {item.wouldDuplicate && <span className="badge badge-warning text-xs">Duplicate</span>}
-                  </div>
-                ))}
-              </div>
+          </FormField>
+        </FormSection>
+
+        {previewData.length > 0 && (
+          <FormSection title="Preview">
+            <div className="max-h-40 overflow-y-auto space-y-1 text-sm">
+              {previewData.map((item, i) => (
+                <div key={i} className="flex items-center justify-between p-2 bg-gray-50 dark:bg-gray-800 rounded">
+                  <span>{item.tenantName} - {item.unitNumber}</span>
+                  <span className="font-medium money">{formatCurrency(item.totalPaisa)}</span>
+                  {item.wouldDuplicate && <span className="badge badge-warning text-xs">Duplicate</span>}
+                </div>
+              ))}
             </div>
-          )}
-          <div className="flex justify-end gap-3 pt-4">
-            <button type="button" onClick={() => setShowGenerateModal(false)} className="btn-secondary">Cancel</button>
-            <button type="button" onClick={handlePreview} className="btn-secondary">Preview</button>
-            <button type="button" onClick={handleGenerate} className="btn-primary" disabled={generating || generateForm.agreementIds.length === 0}>
-              {generating ? 'Generating...' : 'Generate Invoices'}
-            </button>
-          </div>
-        </div>
+          </FormSection>
+        )}
+
+        <FormActions>
+          <button type="button" onClick={() => setShowGenerateModal(false)} className="btn-secondary">Cancel</button>
+          <button type="button" onClick={handlePreview} className="btn-secondary">Preview</button>
+          <button type="button" onClick={handleGenerate} className="btn-primary" disabled={generating || generateForm.agreementIds.length === 0}>
+            {generating ? 'Generating...' : 'Generate Invoices'}
+          </button>
+        </FormActions>
       </Modal>
 
       {/* Reminder Modal */}
       <Modal isOpen={showReminderModal} onClose={() => setShowReminderModal(false)} title="Send WhatsApp Reminder" size="lg">
         {reminderLoading ? (
-          <div className="flex justify-center py-12"><LoadingSpinner /></div>
+          <div className="flex justify-center py-12"><PageSkeleton variant="default" /></div>
         ) : reminderContext && reminderInvoice ? (
           <div className="space-y-4">
-            <div className="p-4 bg-gray-50 dark:bg-gray-900/40 rounded-lg">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-                <div><span className="font-medium">Tenant:</span> {reminderContext.invoice.tenantName}</div>
-                <div><span className="font-medium">Unit:</span> {reminderContext.invoice.unitNumber} · {reminderContext.invoice.buildingName}</div>
-                <div><span className="font-medium">Property:</span> {reminderContext.invoice.propertyName}</div>
-                <div><span className="font-medium">Due Date:</span> {formatDate(reminderContext.invoice.dueDate)}</div>
-                <div><span className="font-medium">Outstanding:</span> <span className="text-red-600 dark:text-red-400 font-semibold money">{formatCurrency(reminderContext.invoice.outstandingPaisa)}</span></div>
-                <div><span className="font-medium">Org:</span> {reminderContext.invoice.organizationName}</div>
-              </div>
-            </div>
+            <FormSection title="Invoice Details">
+              <FormGrid columns={2}>
+                <FormField label="Tenant">
+                  <p className="text-gray-900 dark:text-white">{reminderContext.invoice.tenantName}</p>
+                </FormField>
+                <FormField label="Unit">
+                  <p className="text-gray-900 dark:text-white">{reminderContext.invoice.unitNumber} · {reminderContext.invoice.buildingName}</p>
+                </FormField>
+                <FormField label="Property">
+                  <p className="text-gray-900 dark:text-white">{reminderContext.invoice.propertyName}</p>
+                </FormField>
+                <FormField label="Due Date">
+                  <p className="text-gray-900 dark:text-white">{formatDate(reminderContext.invoice.dueDate)}</p>
+                </FormField>
+                <FormField label="Outstanding">
+                  <p className="text-red-600 dark:text-red-400 font-semibold money">{formatCurrency(reminderContext.invoice.outstandingPaisa)}</p>
+                </FormField>
+                <FormField label="Organization">
+                  <p className="text-gray-900 dark:text-white">{reminderContext.invoice.organizationName}</p>
+                </FormField>
+              </FormGrid>
+            </FormSection>
 
             <div className={`p-4 rounded-lg ${reminderContext.phone.valid ? 'bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800' : 'bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800'}`}>
               <div className="flex items-center gap-2">
@@ -536,48 +613,33 @@ export function InvoicesPage() {
               </p>
             </div>
 
-            <div className="form-group">
-              <label className="label">Language Template</label>
-              <div className="flex gap-4">
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="radio"
-                    name="language"
-                    value="en"
-                    checked={reminderForm.language === 'en'}
-                    onChange={() => handleLanguageChange('en')}
-                    className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-                  />
-                  English
-                </label>
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="radio"
-                    name="language"
-                    value="bn"
-                    checked={reminderForm.language === 'bn'}
-                    onChange={() => handleLanguageChange('bn')}
-                    className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-                  />
-                  বাংলা
-                </label>
-              </div>
-            </div>
+            <FormSection title="Message Template">
+              <FormField label="Language Template">
+                <RadioGroup
+                  name="language"
+                  value={reminderForm.language}
+                  onChange={handleLanguageChange}
+                  options={[
+                    { value: 'en', label: 'English' },
+                    { value: 'bn', label: 'বাংলা' },
+                  ]}
+                />
+              </FormField>
 
-            <div className="form-group">
-              <label htmlFor="reminderMessageText" className="label">Message Preview (editable before opening WhatsApp)</label>
-              <textarea
-                id="reminderMessageText"
-                className="input font-mono text-sm"
-                rows={8}
-                value={reminderForm.messageText}
-                onChange={(e: Event) => {
-                  setBlockedWhatsappUrl(null);
-                  setReminderForm({ ...reminderForm, messageText: (e.currentTarget as HTMLTextAreaElement).value });
-                }}
-                placeholder="Edit reminder message..."
-              />
-            </div>
+              <FormField label="Message Preview (editable before opening WhatsApp)">
+                <Textarea
+                  id="reminderMessageText"
+                  className="font-mono text-sm"
+                  rows={8}
+                  value={reminderForm.messageText}
+                  onChange={(e: Event) => {
+                    setBlockedWhatsappUrl(null);
+                    setReminderForm({ ...reminderForm, messageText: (e.currentTarget as HTMLTextAreaElement).value });
+                  }}
+                  placeholder="Edit reminder message..."
+                />
+              </FormField>
+            </FormSection>
 
             {blockedWhatsappUrl && (
               <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-sm space-y-2">
@@ -603,8 +665,7 @@ export function InvoicesPage() {
             </div>
 
             {reminderContext.history && reminderContext.history.length > 0 && (
-              <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
-                <h4 className="font-medium mb-2">Reminder History</h4>
+              <FormSection title="Reminder History">
                 <div className="space-y-2 max-h-40 overflow-y-auto">
                   {reminderContext.history.map((h: any) => (
                     <div key={h.id} className="p-2.5 bg-gray-50 dark:bg-gray-900/40 rounded text-sm">
@@ -617,10 +678,10 @@ export function InvoicesPage() {
                     </div>
                   ))}
                 </div>
-              </div>
+              </FormSection>
             )}
 
-            <div className="flex justify-end gap-3 pt-4">
+            <FormActions>
               <button type="button" onClick={() => setShowReminderModal(false)} className="btn-secondary" disabled={sendingReminder}>Cancel</button>
               <button
                 type="button"
@@ -630,7 +691,7 @@ export function InvoicesPage() {
               >
                 {sendingReminder ? 'Logging WhatsApp...' : 'Open WhatsApp'}
               </button>
-            </div>
+            </FormActions>
           </div>
         ) : (
           <div className="text-center py-8 text-gray-500 dark:text-gray-400">Failed to load reminder context</div>

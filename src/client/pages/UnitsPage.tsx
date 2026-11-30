@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'preact/hooks';
 import { unitApi, floorApi, buildingApi, propertyApi } from '../utils/api';
 import { formatCurrency, takaInputToPaisa } from '../../shared/utils';
-import { LoadingSpinner } from '../components/LoadingSpinner';
 import { showToast } from '../components/Toaster';
-import { Modal } from '../components/Modal';
+import { PageSkeleton } from '../components/LoadingSpinner';
+import { Modal, FormField, FormGrid, FormSection, FormActions, Input, Select } from '../components/Modal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 
 interface Unit {
@@ -184,7 +184,7 @@ export function UnitsPage() {
     setShowDeleteConfirm(null);
   };
 
-  if (loading) return <LoadingSpinner />;
+  if (loading) return <PageSkeleton variant="units" />;
 
   return (
     <div className="space-y-6">
@@ -296,72 +296,122 @@ export function UnitsPage() {
       {/* Unit Modal */}
       <Modal isOpen={showModal} onClose={() => setShowModal(false)} title={editingUnit ? 'Edit Unit' : 'Add Unit'}>
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="form-group">
-            <label htmlFor="floorId" className="label">Floor *</label>
-            <select id="floorId" className="input" value={unitForm.floorId} onChange={(e: Event) => setUnitForm({ ...unitForm, floorId: (e.currentTarget as HTMLSelectElement).value })} required>
-              {floors.map((floor) => (
-                <option key={floor.id} value={floor.id}>{floor.building_name} - {floor.floor_label}</option>
-              ))}
-            </select>
-          </div>
-          <div className="form-row">
-            <div className="form-group">
-              <label htmlFor="unitNumber" className="label">Unit Number *</label>
-              <input id="unitNumber" type="text" className="input" value={unitForm.unitNumber} onChange={(e: Event) => setUnitForm({ ...unitForm, unitNumber: (e.currentTarget as HTMLInputElement).value })} placeholder="101" required />
-            </div>
-            <div className="form-group">
-              <label htmlFor="unitType" className="label">Unit Type *</label>
-              <select id="unitType" className="input" value={unitForm.unitType} onChange={(e: Event) => setUnitForm({ ...unitForm, unitType: (e.currentTarget as HTMLSelectElement).value })} required>
-                <option value="apartment">Apartment</option>
-                <option value="office">Office</option>
-                <option value="shop">Shop</option>
-                <option value="warehouse">Warehouse</option>
-                <option value="other">Other</option>
-              </select>
-            </div>
-          </div>
-          <div className="form-row">
-            <div className="form-group">
-              <label htmlFor="monthlyRentPaisa" className="label">Monthly Rent (৳) *</label>
-              <input id="monthlyRentPaisa" type="number" className="input" value={unitForm.monthlyRentPaisa / 100} onChange={(e: Event) => setUnitForm({ ...unitForm, monthlyRentPaisa: takaInputToPaisa((e.currentTarget as HTMLInputElement).value) })} placeholder="25000" required min="0" step="1" />
-            </div>
-            <div className="form-group">
-              <label htmlFor="securityDepositPaisa" className="label">Security Deposit (৳)</label>
-              <input id="securityDepositPaisa" type="number" className="input" value={unitForm.securityDepositPaisa / 100} onChange={(e: Event) => setUnitForm({ ...unitForm, securityDepositPaisa: takaInputToPaisa((e.currentTarget as HTMLInputElement).value) })} placeholder="50000" min="0" step="1" />
-            </div>
-          </div>
-          <div className="flex justify-end gap-3 pt-4">
+          <FormSection title="Unit Information">
+            <FormField label="Floor" required>
+              <Select
+                id="floorId"
+                value={unitForm.floorId}
+                onChange={(e: Event) => setUnitForm({ ...unitForm, floorId: (e.currentTarget as HTMLSelectElement).value })}
+                required
+              >
+                {floors.map((floor) => (
+                  <option key={floor.id} value={floor.id}>{floor.building_name} - {floor.floor_label}</option>
+                ))}
+              </Select>
+            </FormField>
+            <FormGrid columns={2}>
+              <FormField label="Unit Number" required>
+                <Input
+                  id="unitNumber"
+                  type="text"
+                  value={unitForm.unitNumber}
+                  onChange={(e: Event) => setUnitForm({ ...unitForm, unitNumber: (e.currentTarget as HTMLInputElement).value })}
+                  placeholder="101"
+                  required
+                />
+              </FormField>
+              <FormField label="Unit Type" required>
+                <Select
+                  id="unitType"
+                  value={unitForm.unitType}
+                  onChange={(e: Event) => setUnitForm({ ...unitForm, unitType: (e.currentTarget as HTMLSelectElement).value })}
+                  required
+                >
+                  <option value="apartment">Apartment</option>
+                  <option value="office">Office</option>
+                  <option value="shop">Shop</option>
+                  <option value="warehouse">Warehouse</option>
+                  <option value="other">Other</option>
+                </Select>
+              </FormField>
+            </FormGrid>
+            <FormGrid columns={2}>
+              <FormField label="Monthly Rent (৳)" required>
+                <Input
+                  id="monthlyRentPaisa"
+                  type="number"
+                  value={unitForm.monthlyRentPaisa / 100}
+                  onChange={(e: Event) => setUnitForm({ ...unitForm, monthlyRentPaisa: takaInputToPaisa((e.currentTarget as HTMLInputElement).value) })}
+                  placeholder="25000"
+                  required
+                  min="0"
+                  step="1"
+                />
+              </FormField>
+              <FormField label="Security Deposit (৳)">
+                <Input
+                  id="securityDepositPaisa"
+                  type="number"
+                  value={unitForm.securityDepositPaisa / 100}
+                  onChange={(e: Event) => setUnitForm({ ...unitForm, securityDepositPaisa: takaInputToPaisa((e.currentTarget as HTMLInputElement).value) })}
+                  placeholder="50000"
+                  min="0"
+                  step="1"
+                />
+              </FormField>
+            </FormGrid>
+          </FormSection>
+
+          <FormActions>
             <button type="button" onClick={() => setShowModal(false)} className="btn-secondary">Cancel</button>
             <button type="submit" className="btn-primary">{editingUnit ? 'Update' : 'Create'}</button>
-          </div>
+          </FormActions>
         </form>
       </Modal>
 
       {/* Floor Modal */}
       <Modal isOpen={showFloorModal} onClose={() => setShowFloorModal(false)} title="Add Floor">
         <form onSubmit={handleFloorSubmit} className="space-y-4">
-          <div className="form-group">
-            <label htmlFor="floorBuildingId" className="label">Building *</label>
-            <select id="floorBuildingId" className="input" value={floorForm.buildingId} onChange={(e: Event) => setFloorForm({ ...floorForm, buildingId: (e.currentTarget as HTMLSelectElement).value })} required>
-              {buildings.map((b) => (
-                <option key={b.id} value={b.id}>{b.name}</option>
-              ))}
-            </select>
-          </div>
-          <div className="form-row">
-            <div className="form-group">
-              <label htmlFor="unitFloorLabel" className="label">Floor Label *</label>
-              <input id="unitFloorLabel" type="text" className="input" value={floorForm.floorLabel} onChange={(e: Event) => setFloorForm({ ...floorForm, floorLabel: (e.currentTarget as HTMLInputElement).value })} placeholder="2nd Floor" required />
-            </div>
-            <div className="form-group">
-              <label htmlFor="unitFloorSortOrder" className="label">Sort Order</label>
-              <input id="unitFloorSortOrder" type="number" className="input" value={floorForm.sortOrder} onChange={(e: Event) => setFloorForm({ ...floorForm, sortOrder: parseInt((e.currentTarget as HTMLInputElement).value, 10) || 0 })} min="0" />
-            </div>
-          </div>
-          <div className="flex justify-end gap-3 pt-4">
+          <FormSection title="Floor Information">
+            <FormField label="Building" required>
+              <Select
+                id="floorBuildingId"
+                value={floorForm.buildingId}
+                onChange={(e: Event) => setFloorForm({ ...floorForm, buildingId: (e.currentTarget as HTMLSelectElement).value })}
+                required
+              >
+                {buildings.map((b) => (
+                  <option key={b.id} value={b.id}>{b.name}</option>
+                ))}
+              </Select>
+            </FormField>
+            <FormGrid columns={2}>
+              <FormField label="Floor Label" required>
+                <Input
+                  id="unitFloorLabel"
+                  type="text"
+                  value={floorForm.floorLabel}
+                  onChange={(e: Event) => setFloorForm({ ...floorForm, floorLabel: (e.currentTarget as HTMLInputElement).value })}
+                  placeholder="2nd Floor"
+                  required
+                />
+              </FormField>
+              <FormField label="Sort Order">
+                <Input
+                  id="unitFloorSortOrder"
+                  type="number"
+                  value={floorForm.sortOrder}
+                  onChange={(e: Event) => setFloorForm({ ...floorForm, sortOrder: parseInt((e.currentTarget as HTMLInputElement).value, 10) || 0 })}
+                  min="0"
+                />
+              </FormField>
+            </FormGrid>
+          </FormSection>
+
+          <FormActions>
             <button type="button" onClick={() => setShowFloorModal(false)} className="btn-secondary">Cancel</button>
             <button type="submit" className="btn-primary">Create Floor</button>
-          </div>
+          </FormActions>
         </form>
       </Modal>
 

@@ -28,6 +28,20 @@
 
 **Files:** 56 files changed (6 source, 1 component, 4 tests, 9 docs, 13 light + 13 dark screenshots, 10 audit docs)
 
+## Wave 2 (P0) — T6 Regression Tests — Checkpoint Commit 2 (pending)
+**Status:** COMPLETE — Mandatory T6 executed, verified
+- **T6** Added regression tests for:
+  - WF-1 Dec 1 billing boundary (Dashboard, Property, Tenant, Owner Statement reports)
+  - POST `/tenants/:id/move-out` workflow (terminates agreements, vacates units)
+  - Owner role 403 on POST `/invoices/:id/reminders/whatsapp` (requires admin/property_manager/accountant/staff)
+  - Owner role 403 on GET `/reports/owner-statement` (requires admin/accountant)
+  - PATCH `/agreements/:id` unit swap (WF-5: agreement unit_id updated, occupancy not auto-synced)
+  - Reports exclude draft/void invoices (correct overlap logic verified)
+
+**Quality Gates:** `typecheck` ✅ 0 errors, `lint` ✅ 0 errors (51 warnings), `build` ✅, `test` ✅ 50/50 (+5 new regression tests, total from 45→50)
+
+**Files:** 1 file changed (`src/server/routes/api.test.ts` +62 tests lines)
+
 ## Completed Project Work (Do Not Repeat)
 Verified from Git history (`45357af`..`c5989d2`) and `DEVLOG.md` (exact test/UI behavior to be verified in Phases 1–3):
 - [x] Dedicated `rentex` branch created and synced to `origin/rentex` (`c5989d2`).

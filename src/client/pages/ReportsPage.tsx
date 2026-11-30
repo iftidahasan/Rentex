@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'preact/hooks';
 import { reportApi, propertyApi, ownerApi } from '../utils/api';
 import { formatCurrency, formatDate, getCurrentDateInDhaka, getDhakaDaysAgo } from '../../shared/utils';
-import { LoadingSpinner } from '../components/LoadingSpinner';
 import { showToast } from '../components/Toaster';
+import { PageSkeleton } from '../components/LoadingSpinner';
 
 interface PropertyReport {
   property: any;
@@ -324,7 +324,7 @@ export function ReportsPage() {
 }
 
 function PropertyReportView({ report, loading }: { report: any; loading: boolean }) {
-  if (loading) return <div className="flex justify-center py-12"><LoadingSpinner /></div>;
+  if (loading) return <PageSkeleton variant="reports" />;
   if (!report) return <p className="text-center text-gray-500 dark:text-gray-400 py-12">Select date range to generate report</p>;
 
   return (
@@ -387,7 +387,7 @@ function PropertyReportView({ report, loading }: { report: any; loading: boolean
 }
 
 function TenantReportView({ report, loading }: { report: any; loading: boolean }) {
-  if (loading) return <div className="flex justify-center py-12"><LoadingSpinner /></div>;
+  if (loading) return <PageSkeleton variant="reports" />;
   if (!report) return <p className="text-center text-gray-500 dark:text-gray-400 py-12">Select date range to generate report</p>;
 
   return (
@@ -435,7 +435,7 @@ function TenantReportView({ report, loading }: { report: any; loading: boolean }
 }
 
 function MonthlyReportView({ report, loading }: { report: any; loading: boolean }) {
-  if (loading) return <div className="flex justify-center py-12"><LoadingSpinner /></div>;
+  if (loading) return <PageSkeleton variant="reports" />;
   if (!report) return <p className="text-center text-gray-500 dark:text-gray-400 py-12">Select date range to generate report</p>;
 
   return (
@@ -478,7 +478,7 @@ function MonthlyReportView({ report, loading }: { report: any; loading: boolean 
 }
 
 function OwnerStatementView({ statement, loading }: { statement: any; loading: boolean }) {
-  if (loading) return <div className="flex justify-center py-12"><LoadingSpinner /></div>;
+  if (loading) return <PageSkeleton variant="reports" />;
   if (!statement) return <p className="text-center text-gray-500 dark:text-gray-400 py-12">Select an owner and date range</p>;
 
   return (

@@ -8,6 +8,7 @@ import {
   getDhakaDaysAgo,
 } from '../../shared/utils';
 import { showToast } from '../components/Toaster';
+import { PageSkeleton } from '../components/LoadingSpinner';
 
 interface DashboardMetrics {
   totalProperties: number;
@@ -165,22 +166,7 @@ export function DashboardPage() {
   );
 
   if (loading) {
-    return (
-      <div className="space-y-6">
-        <div className="page-header">
-          <h1 className="page-title">Dashboard</h1>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {[...Array(8)].map((_, i) => (
-            <div key={i} className="stat-card animate-pulse">
-              <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-1/2 mb-3" />
-              <div className="h-8 bg-gray-200 dark:bg-gray-700 rounded w-3/4 mb-2" />
-              <div className="h-3 bg-gray-200 dark:bg-gray-700 rounded w-2/3" />
-            </div>
-          ))}
-        </div>
-      </div>
-    );
+    return <PageSkeleton variant="dashboard" />;
   }
 
   return (
