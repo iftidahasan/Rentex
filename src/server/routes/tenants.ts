@@ -1,7 +1,7 @@
 import { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { getDatabase, withTransaction, auditLog } from '../db/database.js';
-import { generateId, getCurrentDateTimeInDhaka } from '../../shared/utils.js';
+import { generateId, getCurrentDateTimeInDhaka, formatCurrency } from '../../shared/utils.js';
 import { requireOrgAccess, requireRole } from '../utils/auth.js';
 import { tenantSchema, rentalAgreementSchema } from '../utils/validation.js';
 
@@ -37,6 +37,7 @@ export async function tenantRoutes(app: FastifyInstance) {
     return { success: true, data: { tenants } };
   });
 
+  // ========== Enhanced Tenant Profile ==========
   app.get('/api/tenants/:tenantId', async (request, reply) => {
     const sessionId = request.cookies.session;
     const user = requireOrgAccess(sessionId);
@@ -50,9 +51,34 @@ export async function tenantRoutes(app: FastifyInstance) {
       return reply.code(404).send({ success: false, error: 'Tenant not found' });
     }
 
-    // Get agreements
+    // Get all agreements (current and historical) with full details
+    interface AgreementRow {
+      id: string;
+      organization_id: string;
+      unit_id: string;
+      tenant_id: string;
+      start_date: string;
+      end_date: string | null;
+      monthly_rent_paisa: number;
+      security_deposit_paisa: number;
+      rent_due_day: number;
+      billing_day: number;
+      status: string;
+      terms: string | null;
+      notes: string | null;
+      created_at: string;
+      updated_at: string;
+      unit_number: string;
+      unit_type: string;
+      unit_rent: number;
+      unit_deposit: number;
+      building_name: string;
+      property_name: string;
+      floor_label: string;
+    }
     const agreements = db.prepare(`
-      SELECT ra.*, ru.unit_number, ru.monthly_rent_paisa, b.name as building_name, p.name as property_name
+      SELECT ra.*, ru.unit_number, ru.unit_type, ru.monthly_rent_paisa as unit_rent, ru.security_deposit_paisa as unit_deposit,
+        b.name as building_name, p.name as property_name, f.floor_label
       FROM rental_agreements ra
       JOIN rental_units ru ON ra.unit_id = ru.id
       JOIN floors f ON ru.floor_id = f.id
@@ -60,18 +86,377 @@ export async function tenantRoutes(app: FastifyInstance) {
       JOIN properties p ON b.property_id = p.id
       WHERE ra.tenant_id = ? AND ra.organization_id = ?
       ORDER BY ra.start_date DESC
-    `).all(params.tenantId, user.organization_id);
+    `).all(params.tenantId, user.organization_id) as AgreementRow[];
 
-    // Get payment history
+    // Get all invoices for this tenant's agreements
+    const agreementIds = agreements.map((a: any) => a.id);
+    interface InvoiceRow {
+      id: string;
+      organization_id: string;
+      agreement_id: string;
+      billing_period_start: string;
+      billing_period_end: string;
+      issue_date: string;
+      due_date: string;
+      rent_amount_paisa: number;
+      additional_charges_paisa: number;
+      discount_paisa: number;
+      total_paisa: number;
+      status: string;
+      unit_id: string;
+      unit_number: string;
+      building_name: string;
+      property_name: string;
+    }
+    let invoices: InvoiceRow[] = [];
+    if (agreementIds.length > 0) {
+      const placeholders = agreementIds.map(() => '?').join(',');
+      invoices = db.prepare(`
+        SELECT ri.*, ra.id as agreement_id, ra.unit_id, ru.unit_number, b.name as building_name, p.name as property_name
+        FROM rent_invoices ri
+        JOIN rental_agreements ra ON ri.agreement_id = ra.id
+        JOIN rental_units ru ON ra.unit_id = ru.id
+        JOIN floors f ON ru.floor_id = f.id
+        JOIN buildings b ON f.building_id = b.id
+        JOIN properties p ON b.property_id = p.id
+        WHERE ri.agreement_id IN (${placeholders}) AND ri.organization_id = ?
+        ORDER BY ri.billing_period_start DESC
+      `).all(...agreementIds, user.organization_id) as InvoiceRow[];
+    }
+
+    // Get all payments for this tenant
+    interface PaymentRow {
+      id: string;
+      organization_id: string;
+      tenant_id: string;
+      invoice_id: string | null;
+      amount_paisa: number;
+      payment_method: string;
+      transaction_reference: string | null;
+      paid_at: string;
+      status: string;
+      recorded_by: string;
+      billing_period_start: string | null;
+      billing_period_end: string | null;
+      invoice_total: number;
+      agreement_id: string;
+      unit_number: string;
+      building_name: string;
+      property_name: string;
+    }
     const payments = db.prepare(`
-      SELECT p.*, ri.billing_period_start, ri.billing_period_end
+      SELECT p.*, ri.billing_period_start, ri.billing_period_end, ri.total_paisa as invoice_total,
+        ra.id as agreement_id, ru.unit_number, b.name as building_name, p2.name as property_name
       FROM payments p
-      JOIN rent_invoices ri ON p.invoice_id = ri.id
-      WHERE p.tenant_id = ? AND p.organization_id = ? AND p.status = 'posted'
+      LEFT JOIN rent_invoices ri ON p.invoice_id = ri.id
+      LEFT JOIN rental_agreements ra ON (ri.agreement_id = ra.id OR (p.invoice_id IS NULL AND ra.tenant_id = p.tenant_id AND ra.status = 'active' AND ra.unit_id = (
+        SELECT unit_id FROM rental_agreements WHERE tenant_id = p.tenant_id AND organization_id = p.organization_id AND status = 'active' LIMIT 1
+      )))
+      LEFT JOIN rental_units ru ON ra.unit_id = ru.id
+      LEFT JOIN floors f ON ru.floor_id = f.id
+      LEFT JOIN buildings b ON f.building_id = b.id
+      LEFT JOIN properties p2 ON b.property_id = p2.id
+      WHERE p.tenant_id = ? AND p.organization_id = ?
       ORDER BY p.paid_at DESC
-    `).all(params.tenantId, user.organization_id);
+    `).all(params.tenantId, user.organization_id) as PaymentRow[];
 
-    return { success: true, data: { tenant, agreements, payments } };
+    // Build security deposit ledger per agreement
+    const depositLedger = agreements.map((ag: any) => {
+      const agPayments = payments.filter((p: any) => p.agreement_id === ag.id);
+      const depositPayments = agPayments.filter((p: any) => p.invoice_id === null);
+      const depositReceived = depositPayments.reduce((sum: number, p: any) => sum + p.amount_paisa, 0);
+      const depositRequired = ag.security_deposit_paisa || 0;
+      const depositOutstanding = Math.max(0, depositRequired - depositReceived);
+      const depositStatus = depositReceived === 0 ? 'unpaid' : depositReceived >= depositRequired ? 'paid' : 'partial';
+
+      return {
+        agreementId: ag.id,
+        agreementStartDate: ag.start_date,
+        agreementEndDate: ag.end_date,
+        unitNumber: ag.unit_number,
+        propertyName: ag.property_name,
+        buildingName: ag.building_name,
+        floorLabel: ag.floor_label,
+        depositRequired,
+        depositReceived,
+        depositOutstanding,
+        depositStatus,
+        depositTransactions: depositPayments.map((p: any) => ({
+          id: p.id,
+          amountPaisa: p.amount_paisa,
+          paymentMethod: p.payment_method,
+          transactionReference: p.transaction_reference,
+          paidAt: p.paid_at,
+          status: p.status,
+        })),
+      };
+    });
+
+    // Build chronological transaction ledger
+    const allTransactions: any[] = [];
+
+    // Add invoices as "billed" transactions
+    for (const inv of invoices) {
+      const invPayments = payments.filter((p: any) => p.invoice_id === inv.id);
+      const paid = invPayments.reduce((sum: number, p: any) => sum + p.amount_paisa, 0);
+      const outstanding = Math.max(0, inv.total_paisa - paid);
+
+      allTransactions.push({
+        id: inv.id,
+        type: 'invoice',
+        date: inv.issue_date,
+        billingPeriodStart: inv.billing_period_start,
+        billingPeriodEnd: inv.billing_period_end,
+        dueDate: inv.due_date,
+        description: `Rent invoice for ${inv.billing_period_start} to ${inv.billing_period_end}`,
+        amountPaisa: inv.total_paisa,
+        paidPaisa: paid,
+        outstandingPaisa: outstanding,
+        status: inv.status,
+        agreementId: inv.agreement_id,
+        unitNumber: inv.unit_number,
+        propertyName: inv.property_name,
+        buildingName: inv.building_name,
+        invoice: inv,
+      });
+    }
+
+    // Add payments as "payment" transactions
+    for (const pay of payments) {
+      allTransactions.push({
+        id: pay.id,
+        type: pay.invoice_id ? 'rent_payment' : 'deposit_payment',
+        date: pay.paid_at,
+        description: pay.invoice_id
+          ? `Payment for ${pay.billing_period_start} to ${pay.billing_period_end}`
+          : `Security deposit payment`,
+        amountPaisa: pay.amount_paisa,
+        paymentMethod: pay.payment_method,
+        transactionReference: pay.transaction_reference,
+        status: pay.status,
+        agreementId: pay.agreement_id,
+        unitNumber: pay.unit_number,
+        propertyName: pay.property_name,
+        buildingName: pay.building_name,
+        invoiceId: pay.invoice_id,
+        billingPeriodStart: pay.billing_period_start,
+        billingPeriodEnd: pay.billing_period_end,
+        recordedBy: pay.recorded_by,
+      });
+    }
+
+    // Add expenses charged to tenant (if any)
+    // Note: expenses table doesn't directly link to tenant, but to unit/property
+    // We could add tenant charge expenses here if needed
+
+    // Sort chronologically (newest first)
+    allTransactions.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+    // Financial summary
+    const totalBilled = invoices.reduce((sum: number, inv: any) => sum + inv.total_paisa, 0);
+    const totalCollected = payments
+      .filter((p: any) => p.invoice_id && p.status === 'posted')
+      .reduce((sum: number, p: any) => sum + p.amount_paisa, 0);
+    const totalDepositRequired = agreements.reduce((sum: number, ag: any) => sum + (ag.security_deposit_paisa || 0), 0);
+    const totalDepositReceived = payments
+      .filter((p: any) => !p.invoice_id && p.status === 'posted')
+      .reduce((sum: number, p: any) => sum + p.amount_paisa, 0);
+    const totalOutstanding = invoices.reduce((sum: number, inv: any) => {
+      const paid = payments.filter((p: any) => p.invoice_id === inv.id && p.status === 'posted')
+        .reduce((s: number, p: any) => s + p.amount_paisa, 0);
+      return sum + Math.max(0, inv.total_paisa - paid);
+    }, 0);
+    const depositOutstanding = Math.max(0, totalDepositRequired - totalDepositReceived);
+
+    // Active agreement (most recent active)
+    const activeAgreement = agreements.find((a: any) => a.status === 'active');
+
+    return {
+      success: true,
+      data: {
+        tenant,
+        agreements,
+        activeAgreement,
+        depositLedger,
+        transactions: allTransactions,
+        summary: {
+          totalBilled,
+          totalCollected,
+          totalOutstanding,
+          totalDepositRequired,
+          totalDepositReceived,
+          depositOutstanding,
+          agreementCount: agreements.length,
+          activeAgreementCount: agreements.filter((a: any) => a.status === 'active').length,
+        },
+      },
+    };
+  });
+
+  // ========== Atomic Tenant Onboarding ==========
+  const onboardSchema = z.object({
+    // Tenant (either existing or new)
+    tenantId: z.string().uuid().optional(),
+    tenant: z.object({
+      name: z.string().min(1),
+      phone: z.string().min(1),
+      email: z.string().email().optional().nullable(),
+      idReference: z.string().optional().nullable(),
+      emergencyContact: z.string().optional().nullable(),
+    }).optional(),
+    // Property & Unit
+    unitId: z.string().uuid(),
+    // Tenancy & Agreement
+    startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
+    monthlyRentPaisa: z.number().int().positive(),
+    securityDepositPaisa: z.number().int().nonnegative(),
+    rentDueDay: z.number().int().min(1).max(31),
+    billingDay: z.number().int().min(1).max(31).default(1),
+    terms: z.string().optional().nullable(),
+    notes: z.string().optional().nullable(),
+    // Security Deposit & Initial Charges
+    depositDuePaisa: z.number().int().nonnegative(),
+    depositReceivedPaisa: z.number().int().nonnegative().default(0),
+    depositPaymentMethod: z.enum(['cash', 'bank', 'bkash', 'nagad', 'other']).optional(),
+    depositTransactionRef: z.string().optional().nullable(),
+  });
+
+  app.post('/api/tenants/onboard', async (request, reply) => {
+    const sessionId = request.cookies.session;
+    const user = requireRole(sessionId, ['admin', 'property_manager']);
+    const input = onboardSchema.parse(request.body);
+    const db = getDatabase();
+    const now = getCurrentDateTimeInDhaka();
+
+    return withTransaction((database) => {
+      // 1. Resolve or create tenant
+      let tenantId = input.tenantId;
+
+      if (!tenantId) {
+        // Create new tenant
+        tenantId = generateId();
+        database.prepare(`
+          INSERT INTO tenants (id, organization_id, name, phone, email, id_reference, emergency_contact, status, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          tenantId,
+          user.organization_id,
+          input.tenant!.name,
+          input.tenant!.phone,
+          input.tenant!.email || null,
+          input.tenant!.idReference || null,
+          input.tenant!.emergencyContact || null,
+          'active',
+          now,
+          now
+        );
+        auditLog(user.organization_id, user.id, 'tenant', tenantId, 'create', null, input.tenant);
+      } else {
+        // Verify existing tenant belongs to organization
+        const existingTenant = database.prepare('SELECT id FROM tenants WHERE id = ? AND organization_id = ?')
+          .get(tenantId, user.organization_id);
+        if (!existingTenant) {
+          throw new Error('Invalid tenant');
+        }
+      }
+
+      // 2. Verify unit is vacant and belongs to organization
+      const unit = database.prepare(`
+        SELECT ru.*, ra.id as active_agreement_id
+        FROM rental_units ru
+        LEFT JOIN rental_agreements ra ON ru.id = ra.unit_id AND ra.status = 'active'
+        WHERE ru.id = ? AND ru.organization_id = ?
+      `).get(input.unitId, user.organization_id) as { id: string; occupancy_status: string; active_agreement_id: string | null } | undefined;
+
+      if (!unit) {
+        throw new Error('Invalid unit');
+      }
+      if (unit.active_agreement_id) {
+        throw new Error('Unit already has an active agreement');
+      }
+      if (unit.occupancy_status !== 'vacant') {
+        throw new Error('Unit is not available for rent');
+      }
+
+      // 3. Create rental agreement
+      const agreementId = generateId();
+      database.prepare(`
+        INSERT INTO rental_agreements (id, organization_id, unit_id, tenant_id, start_date, end_date, monthly_rent_paisa, security_deposit_paisa, rent_due_day, billing_day, status, terms, notes, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        agreementId,
+        user.organization_id,
+        input.unitId,
+        tenantId,
+        input.startDate,
+        input.endDate || null,
+        input.monthlyRentPaisa,
+        input.securityDepositPaisa,
+        input.rentDueDay,
+        input.billingDay,
+        'active',
+        input.terms || null,
+        input.notes || null,
+        now,
+        now
+      );
+
+      // 4. Update unit occupancy
+      database.prepare(`
+        UPDATE rental_units SET occupancy_status = ?, updated_at = ? WHERE id = ?
+      `).run('occupied', now, input.unitId);
+
+      // 5. Record security deposit if received
+      let depositPaymentId: string | null = null;
+      if (input.depositReceivedPaisa > 0) {
+        depositPaymentId = generateId();
+        database.prepare(`
+          INSERT INTO payments (id, organization_id, tenant_id, invoice_id, amount_paisa, payment_method, transaction_reference, paid_at, status, recorded_by, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          depositPaymentId,
+          user.organization_id,
+          tenantId,
+          null, // No invoice for deposit
+          input.depositReceivedPaisa,
+          input.depositPaymentMethod || 'cash',
+          input.depositTransactionRef || null,
+          now,
+          'posted',
+          user.id,
+          now,
+          now
+        );
+      }
+
+      // 6. Audit log
+      auditLog(user.organization_id, user.id, 'tenant', tenantId, 'onboard', null, {
+        unitId: input.unitId,
+        agreementId,
+        startDate: input.startDate,
+        monthlyRentPaisa: input.monthlyRentPaisa,
+        securityDepositPaisa: input.securityDepositPaisa,
+        depositReceivedPaisa: input.depositReceivedPaisa,
+      });
+      auditLog(user.organization_id, user.id, 'rental_agreement', agreementId, 'create', null, {
+        unitId: input.unitId,
+        tenantId,
+        startDate: input.startDate,
+        monthlyRentPaisa: input.monthlyRentPaisa,
+        securityDepositPaisa: input.securityDepositPaisa,
+      });
+
+      return {
+        success: true,
+        data: {
+          tenantId,
+          agreementId,
+          unitId: input.unitId,
+          depositPaymentId,
+        },
+      };
+    });
   });
 
   app.post('/api/tenants', async (request, reply) => {

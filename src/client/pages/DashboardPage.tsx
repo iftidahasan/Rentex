@@ -10,6 +10,7 @@ import {
 import { showToast } from '../components/Toaster';
 import { PageSkeleton } from '../components/LoadingSpinner';
 import { Modal } from '../components/Modal';
+import { TenantOnboardingWizard } from '../components/TenantOnboardingWizard';
 
 interface KPIs {
   totalProperties: number;
@@ -176,6 +177,18 @@ export function DashboardPage() {
   });
   const [selectedUnit, setSelectedUnit] = useState<Unit | null>(null);
   const [showUnitDrawer, setShowUnitDrawer] = useState(false);
+  const [showOnboardingWizard, setShowOnboardingWizard] = useState(false);
+  const [onboardingUnitId, setOnboardingUnitId] = useState<string | null>(null);
+
+  const handleOnboardingSuccess = (result: { tenantId: string; agreementId: string; unitId: string }) => {
+    showToast({ type: 'success', title: 'Tenant onboarded successfully' });
+    loadData();
+  };
+
+  const openOnboardingWizard = (unitId: string) => {
+    setOnboardingUnitId(unitId);
+    setShowOnboardingWizard(true);
+  };
 
   const loadData = async () => {
     try {
@@ -821,6 +834,15 @@ export function DashboardPage() {
         isOpen={showUnitDrawer}
         onClose={() => setShowUnitDrawer(false)}
         unit={selectedUnit}
+        onOnboardTenant={openOnboardingWizard}
+      />
+
+      {/* Tenant Onboarding Wizard */}
+      <TenantOnboardingWizard
+        isOpen={showOnboardingWizard}
+        onClose={() => { setShowOnboardingWizard(false); setOnboardingUnitId(null); }}
+        onSuccess={handleOnboardingSuccess}
+        prefillUnitId={onboardingUnitId || undefined}
       />
     </div>
   );
@@ -922,10 +944,12 @@ function UnitDrawer({
   isOpen,
   onClose,
   unit,
+  onOnboardTenant,
 }: {
   isOpen: boolean;
   onClose: () => void;
   unit: Unit | null;
+  onOnboardTenant?: (unitId: string) => void;
 }) {
   if (!unit) return null;
 
@@ -1140,6 +1164,13 @@ function UnitDrawer({
                 <button
                   type="button"
                   className="btn-primary text-sm"
+                  onClick={() => { onOnboardTenant?.(unit.id); onClose(); }}
+                >
+                  <UserPlusIcon /> Onboard Tenant
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary text-sm"
                   onClick={() => { window.location.href = `/agreements?unit=${unit.id}`; onClose(); }}
                 >
                   <PlusIcon /> Create Agreement
@@ -1290,6 +1321,10 @@ function EditIcon({ className }: { className?: string }) {
 
 function XIcon({ className }: { className?: string }) {
   return <IconBase className={className}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></IconBase>;
+}
+
+function UserPlusIcon({ className }: { className?: string }) {
+  return <IconBase className={className}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></IconBase>;
 }
 
 function CalendarIcon({ className }: { className?: string }) {

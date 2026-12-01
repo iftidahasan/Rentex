@@ -7,6 +7,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { PropertiesPage } from './pages/PropertiesPage';
 import { UnitsPage } from './pages/UnitsPage';
 import { TenantsPage } from './pages/TenantsPage';
+import { TenantProfilePage } from './pages/TenantProfilePage';
 import { AgreementsPage } from './pages/AgreementsPage';
 import { InvoicesPage } from './pages/InvoicesPage';
 import { PaymentsPage } from './pages/PaymentsPage';
@@ -42,6 +43,7 @@ function AppRoutes() {
         <PropertiesPage path="/properties" />
         <UnitsPage path="/units" />
         <TenantsPage path="/tenants" />
+        <TenantProfilePage path="/tenants/:tenantId" />
         <AgreementsPage path="/agreements" />
         <InvoicesPage path="/invoices" />
         <PaymentsPage path="/payments" />

@@ -5,6 +5,7 @@ import { showToast } from '../components/Toaster';
 import { PageSkeleton } from '../components/LoadingSpinner';
 import { Modal } from '../components/Modal';
 import { EmptyState, EmptyIllustrations } from '../components/EmptyState';
+import { TenantOnboardingWizard } from '../components/TenantOnboardingWizard';
 
 interface Unit {
   id: string;
@@ -74,6 +75,18 @@ export function OccupancyDashboardPage() {
   });
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [selectedUnit, setSelectedUnit] = useState<Unit | null>(null);
+  const [showOnboardingWizard, setShowOnboardingWizard] = useState(false);
+  const [onboardingUnitId, setOnboardingUnitId] = useState<string | null>(null);
+
+  const handleOnboardingSuccess = (result: { tenantId: string; agreementId: string; unitId: string }) => {
+    showToast({ type: 'success', title: 'Tenant onboarded successfully' });
+    loadData();
+  };
+
+  const openOnboardingWizard = (unitId: string) => {
+    setOnboardingUnitId(unitId);
+    setShowOnboardingWizard(true);
+  };
 
   const loadData = async () => {
     try {
@@ -306,8 +319,22 @@ export function OccupancyDashboardPage() {
         title="Unit Details"
         size="lg"
       >
-        {selectedUnit && <UnitDetailModal unit={selectedUnit} />}
+        {selectedUnit && (
+          <UnitDetailModal
+            unit={selectedUnit}
+            onOnboardTenant={openOnboardingWizard}
+            onClose={() => setShowDetailModal(false)}
+          />
+        )}
       </Modal>
+
+      {/* Tenant Onboarding Wizard */}
+      <TenantOnboardingWizard
+        isOpen={showOnboardingWizard}
+        onClose={() => { setShowOnboardingWizard(false); setOnboardingUnitId(null); }}
+        onSuccess={handleOnboardingSuccess}
+        prefillUnitId={onboardingUnitId || undefined}
+      />
     </div>
   );
 }
@@ -406,7 +433,15 @@ function UnitCard({ unit, onClick }: { unit: Unit; onClick: () => void }) {
   );
 }
 
-function UnitDetailModal({ unit }: { unit: Unit }) {
+function UnitDetailModal({ 
+  unit, 
+  onOnboardTenant,
+  onClose 
+}: { 
+  unit: Unit; 
+  onOnboardTenant?: (unitId: string) => void;
+  onClose?: () => void;
+}) {
   const statusLabels: Record<string, { label: string; badge: string }> = {
     vacant: { label: 'Available', badge: 'badge-success' },
     occupied: { label: 'Occupied', badge: 'badge-info' },
@@ -561,6 +596,13 @@ function UnitDetailModal({ unit }: { unit: Unit }) {
               <button
                 type="button"
                 className="btn-primary text-sm"
+                onClick={() => { onOnboardTenant?.(unit.id); onClose?.(); }}
+              >
+                <UserPlusIcon /> Onboard Tenant
+              </button>
+              <button
+                type="button"
+                className="btn-secondary text-sm"
                 onClick={() => window.location.href = `/agreements?unit=${unit.id}`}
               >
                 <PlusIcon /> Create Agreement
@@ -611,6 +653,10 @@ function ChevronRightIcon({ className }: { className?: string }) {
 
 function UserIcon({ className }: { className?: string }) {
   return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>;
+}
+
+function UserPlusIcon({ className }: { className?: string }) {
+  return <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>;
 }
 
 function ToolIcon({ className }: { className?: string }) {

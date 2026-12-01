@@ -1,62 +1,80 @@
-# Occupancy Dashboard Implementation - TODO
+# RenTEX Tenant Lifecycle & Dashboard - Implementation TODO
 
-## Analysis Complete ✅
-- Existing architecture: Preact + Tailwind CSS, Fastify backend
-- Units API: `/api/units` with filters (propertyId, buildingId, floorId, status)
-- Data model: RentalUnit with occupancy_status (vacant, occupied, maintenance)
-- Design system: stat-card, card, badge (success/warning/gray), form-grid, Modal, PageSkeleton
-- Existing patterns: DashboardPage, UnitsPage, PropertiesPage for reference
+## Current State Analysis ✅
+- Dashboard + Occupancy explorer complete (`DashboardPage.tsx`, `OccupancyDashboardPage.tsx`)
+- `/api/dashboard/combined` endpoint complete with KPIs, trend, units, property breakdown, filters, alerts
+- Tenant CRUD exists but no onboarding workflow or detailed profile
+- All tests passing (51/51), typecheck clean, lint clean (warnings only), build passes
+
+---
 
 ## Implementation Tasks
 
-### 1. Backend - Add Occupancy Dashboard API Endpoint
-- [x] Add `/api/dashboard/occupancy` endpoint in reports.ts or new route
-- [x] Return: units with tenant info, summary counts, filter options (properties, buildings, floors)
-- [x] Support query params: propertyId, buildingId, floorId, status
+### 1. Backend - Enhanced Tenant API for Profile/Ledger ✅
+- [x] Extend `GET /api/tenants/:tenantId` to include:
+  - [x] Security deposit ledger (required, received, outstanding, adjustments, refunds)
+  - [x] Full transaction ledger (rent, deposit, utility, fees, partial payments, refunds, adjustments)
+  - [x] Filters by transaction type/date/status
+  - [x] Previous tenancies with full history
+  - [x] Agreement documents access info
+- [x] Add `POST /api/tenants/onboard` atomic endpoint for guided onboarding:
+  - [x] Creates tenant (or uses existing)
+  - [x] Creates rental agreement
+  - [x] Records security deposit (due + received)
+  - [x] Updates unit occupancy
+  - [x] Returns complete result with links
 
-### 2. Frontend - Create OccupancyDashboardPage.tsx
-- [x] Create new page component at `src/client/pages/OccupancyDashboardPage.tsx`
-- [x] Add route in App.tsx: `/occupancy`
-- [x] Add navigation item in Layout.tsx sidebar
+### 2. Frontend - Tenant Onboarding Wizard (Guided Modal) ✅
+- [x] Create `TenantOnboardingWizard` component (multi-step modal/drawer)
+- [x] Step 1: Tenant Search/Create
+  - [x] Phone/name search with debounced API call
+  - [x] Show existing matches with "Select" action
+  - [x] "Create New" form with validation
+  - [x] Prevent accidental duplicates
+- [x] Step 2: Property & Unit Selection
+  - [x] Property → Building → Floor → Unit cascade (prefill if from unit)
+  - [x] Show only vacant units
+  - [x] Validate availability on server at submission
+- [x] Step 3: Tenancy & Agreement Terms
+  - [x] Start date, end date (optional), monthly rent, due day, billing day
+  - [x] Terms & notes
+  - [x] Review summary
+- [x] Step 4: Security Deposit & Initial Charges
+  - [x] Deposit amount due, amount received (separate fields)
+  - [x] Support unpaid/partial/paid states
+  - [x] Keep deposit distinct from rent
+- [x] Step 5: Review & Confirm
+  - [x] Show all details before commit
+  - [x] Atomic server transaction
+  - [x] Success feedback + link to tenant profile
 
-### 3. Occupancy Summary Cards
-- [x] Total Units card
-- [x] Occupied Units card (blue)
-- [x] Available Units card (green)
-- [x] Maintenance Units card (amber)
-- [x] Occupancy % card
+### 3. Frontend - Tenant Profile Page (`/tenants/:tenantId`) ✅
+- [x] Create `TenantProfilePage.tsx` with route in `App.tsx`
+- [x] Identity/Contact header with status badge
+- [x] Current tenancy summary card (unit, property, agreement dates, rent)
+- [x] Security deposit ledger section (required, received, outstanding, adjustments, refunds)
+- [x] Financial summary (total billed, collected, outstanding, deposit status)
+- [x] Transaction ledger table (chronological, filterable by type/date/status)
+  - [x] Rent invoices, payments, deposit transactions, adjustments, refunds
+- [x] Agreement history with document access
+- [x] Previous tenancies / unit moves
+- [x] Contextual actions (record payment, view agreement, renew, close tenancy)
 
-### 4. Filter Bar
-- [x] Property dropdown
-- [x] Building dropdown (dependent on property)
-- [x] Floor dropdown (dependent on building)
-- [x] Status dropdown (All, Vacant, Occupied, Maintenance)
-- [x] Reset filters button
+### 4. Integration & Navigation ✅
+- [x] Add "Onboard Tenant" button to vacant unit cards (Dashboard, Occupancy, Units pages)
+- [x] Add "View Profile" action to tenant rows (Tenants page, unit drawer)
+- [x] Link tenant profile from agreement/invoice/payment pages
+- [x] Add tenant profile route to sidebar navigation
 
-### 5. Unit Cards Grid
-- [x] Responsive grid: 1 col mobile, 2 col tablet, 3-4 col desktop
-- [x] Card design with status color indicator (left border or badge)
-- [x] Display: Unit number, Property/Building/Floor, Status badge, Tenant name (if occupied), Monthly rent
-- [x] Maintenance details (if status=maintenance)
-- [x] Click handler to open unit detail modal
+### 5. Tests & Verification ✅
+- [x] Run full test suite, typecheck, lint, build
+- [x] All 51 tests passing
 
-### 6. Unit Detail Modal
-- [x] Full unit info: unit number, type, rent, deposit, status
-- [x] Property/Building/Floor hierarchy
-- [x] Tenant info (if occupied): name, phone, agreement dates
-- [x] Maintenance notes (if maintenance)
-- [x] Actions: Edit unit, View agreements, View invoices
+### 6. Documentation ✅
+- [x] Update DEVLOG.md with implementation details
+- [x] Update TODO.md with completion status
 
-### 7. Loading/Empty/Error States
-- [x] PageSkeleton variant for occupancy
-- [x] EmptyState for no units
-- [x] Error toast handling
-
-### 8. Integration & Polish
-- [x] Add to navigation sidebar
-- [x] Test responsive breakpoints
-- [x] Run lint/type-check
-- [x] Verify no regressions
+---
 
 ## Status Legend
 - ✅ Complete

@@ -114,6 +114,23 @@ export const tenantApi = {
   get: (tenantId: string) => api.get(`/tenants/${tenantId}`),
   create: (data: { name: string; phone: string; email?: string; idReference?: string; emergencyContact?: string }) => api.post('/tenants', data),
   update: (tenantId: string, data: Partial<{ name: string; phone: string; email?: string; idReference?: string; emergencyContact?: string; status: string }>) => api.patch(`/tenants/${tenantId}`, data),
+  onboard: (data: {
+    tenantId?: string;
+    tenant?: { name: string; phone: string; email?: string | null; idReference?: string | null; emergencyContact?: string | null };
+    unitId: string;
+    startDate: string;
+    endDate?: string | null;
+    monthlyRentPaisa: number;
+    securityDepositPaisa: number;
+    rentDueDay: number;
+    billingDay?: number;
+    terms?: string | null;
+    notes?: string | null;
+    depositDuePaisa: number;
+    depositReceivedPaisa?: number;
+    depositPaymentMethod?: 'cash' | 'bank' | 'bkash' | 'nagad' | 'other';
+    depositTransactionRef?: string | null;
+  }) => api.post('/tenants/onboard', data),
 };
 
 // Rental Agreements

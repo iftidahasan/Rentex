@@ -4,6 +4,53 @@ Record dated, factual progress. Include files changed, tests run, outcomes and b
 
 ## Entry template
 
+### 2026-12-01 — Tenant Lifecycle: Onboarding Wizard & Profile/Ledger
+- **Completed:**
+  - Enhanced `GET /api/tenants/:tenantId` endpoint with full profile data:
+    - Security deposit ledger per agreement (required, received, outstanding, status)
+    - Chronological transaction ledger (invoices, rent payments, deposit payments)
+    - Financial summary (total billed, collected, outstanding, deposit status)
+    - Agreement history with full details
+  - Added atomic `POST /api/tenants/onboard` endpoint:
+    - Creates tenant (or links existing) + rental agreement + security deposit in single transaction
+    - Validates unit availability, prevents double-assignment
+    - Records deposit payment separately from rent
+    - Full audit logging
+  - Created `TenantOnboardingWizard` component (5-step guided modal):
+    - Step 1: Tenant search/create with duplicate prevention
+    - Step 2: Vacant unit selection with cascade filters
+    - Step 3: Agreement terms (dates, rent, due day, deposit)
+    - Step 4: Security deposit (due vs received, payment method)
+    - Step 5: Review & confirm with atomic submission
+  - Created `TenantProfilePage.tsx` (`/tenants/:tenantId`):
+    - Identity/contact header with status badge
+    - Active tenancy summary card
+    - Security deposit ledger with transaction details
+    - Financial summary cards
+    - Filterable transaction ledger (by type: invoice/rent/deposit, by date range)
+    - Agreement history with terminate/view actions
+    - Contextual actions (record payment, record deposit, view agreement)
+  - Integrated onboarding wizard into Dashboard, Occupancy, and Units pages:
+    - "Onboard Tenant" button on vacant unit cards/drawers
+    - "View Profile" action on tenant rows
+  - Added route `/tenants/:tenantId` in `App.tsx`
+- **Changed files:**
+  - `src/server/routes/tenants.ts` — Enhanced GET endpoint, added POST /onboard
+  - `src/client/utils/api.ts` — Added `tenantApi.onboard` method
+  - `src/client/components/TenantOnboardingWizard.tsx` — New 5-step wizard component
+  - `src/client/pages/TenantProfilePage.tsx` — New profile page with ledger
+  - `src/client/pages/DashboardPage.tsx` — Added wizard integration + UserPlusIcon
+  - `src/client/pages/OccupancyDashboardPage.tsx` — Added wizard integration + UserPlusIcon
+  - `src/client/pages/UnitsPage.tsx` — Added wizard integration + UserPlusIcon
+  - `src/client/pages/TenantsPage.tsx` — Added "View Profile" action
+  - `src/client/App.tsx` — Added TenantProfilePage route
+- **Tests/checks:** `npm run typecheck` ✅ (0 errors), `npm run lint` ✅ (0 errors, 67 warnings), `npm run build` ✅, `npm test` ✅ (51/51 passing)
+- **Result:** Complete tenant lifecycle workflow from onboarding to profile/ledger. Atomic onboarding prevents partial state, financial ledger reconciles with server data, all org-isolated and auditable.
+- **Blockers/risks:** None
+- **Next:** User acceptance testing
+
+## Entry template
+
 ### 2026-12-01 — Dashboard Redesign: Analytics + Floor-wise Occupancy Explorer
 - **Completed:**
   - Added `/api/dashboard/combined` endpoint merging analytics and occupancy data:
