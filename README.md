@@ -6,40 +6,40 @@ RenTEX is a Bangladesh-first, multi-organization web application for **individua
 
 ### Desktop (1920×1080)
 
-| Page | Screenshot |
-|------|------------|
-| Login | ![Login](screenshots/v2/desktop/01-login.png) |
-| Register | ![Register](screenshots/v2/desktop/02-register.png) |
-| Dashboard | ![Dashboard](screenshots/v2/desktop/03-dashboard.png) |
-| Properties | ![Properties](screenshots/v2/desktop/04-properties.png) |
-| Units | ![Units](screenshots/v2/desktop/05-units.png) |
-| Tenants | ![Tenants](screenshots/v2/desktop/06-tenants.png) |
-| Agreements | ![Agreements](screenshots/v2/desktop/07-agreements.png) |
-| Invoices | ![Invoices](screenshots/v2/desktop/08-invoices.png) |
-| Payments | ![Payments](screenshots/v2/desktop/09-payments.png) |
-| Expenses | ![Expenses](screenshots/v2/desktop/10-expenses.png) |
-| Reports | ![Reports](screenshots/v2/desktop/11-reports.png) |
-| Occupancy | ![Occupancy](screenshots/v2/desktop/12-occupancy.png) |
-| Settings | ![Settings](screenshots/v2/desktop/13-settings.png) |
-| WhatsApp Reminder | ![WhatsApp Reminder](screenshots/v2/desktop/14-invoice-reminder-modal.png) |
+| Page | Light | Dark |
+|------|-------|------|
+| Login | ![Login](screenshots/v2/desktop/01-login.png) | |
+| Register | ![Register](screenshots/v2/desktop/02-register.png) | |
+| Dashboard | ![Dashboard](screenshots/v2/desktop/03-dashboard.png) | |
+| Properties | ![Properties](screenshots/v2/desktop/04-properties.png) | |
+| Units | ![Units](screenshots/v2/desktop/05-units.png) | |
+| Tenants | ![Tenants](screenshots/v2/desktop/06-tenants.png) | |
+| Agreements | ![Agreements](screenshots/v2/desktop/07-agreements.png) | |
+| Invoices | ![Invoices](screenshots/v2/desktop/08-invoices.png) | |
+| Payments | ![Payments](screenshots/v2/desktop/09-payments.png) | |
+| Expenses | ![Expenses](screenshots/v2/desktop/10-expenses.png) | |
+| Reports | ![Reports](screenshots/v2/desktop/11-reports.png) | |
+| **Occupancy** | ![Occupancy Light](screenshots/occupancy-desktop-light-viewport.png) | ![Occupancy Dark](screenshots/occupancy-desktop-dark-viewport.png) |
+| Settings | ![Settings](screenshots/v2/desktop/13-settings.png) | |
+| WhatsApp Reminder | ![WhatsApp Reminder](screenshots/v2/desktop/14-invoice-reminder-modal.png) | |
 
 ### Mobile (iPhone 15 — 393×852)
 
-| Page | Screenshot |
-|------|------------|
-| Login | ![Login Mobile](screenshots/v2/mobile/01-login.png) |
-| Register | ![Register Mobile](screenshots/v2/mobile/02-register.png) |
-| Dashboard | ![Dashboard Mobile](screenshots/v2/mobile/03-dashboard.png) |
-| Properties | ![Properties Mobile](screenshots/v2/mobile/04-properties.png) |
-| Units | ![Units Mobile](screenshots/v2/mobile/05-units.png) |
-| Tenants | ![Tenants Mobile](screenshots/v2/mobile/06-tenants.png) |
-| Agreements | ![Agreements Mobile](screenshots/v2/mobile/07-agreements.png) |
-| Invoices | ![Invoices Mobile](screenshots/v2/mobile/08-invoices.png) |
-| Payments | ![Payments Mobile](screenshots/v2/mobile/09-payments.png) |
-| Expenses | ![Expenses Mobile](screenshots/v2/mobile/10-expenses.png) |
-| Reports | ![Reports Mobile](screenshots/v2/mobile/11-reports.png) |
-| Occupancy | ![Occupancy Mobile](screenshots/v2/mobile/12-occupancy.png) |
-| Settings | ![Settings Mobile](screenshots/v2/mobile/13-settings.png) |
+| Page | Light | Dark |
+|------|-------|------|
+| Login | ![Login Mobile](screenshots/v2/mobile/01-login.png) | |
+| Register | ![Register Mobile](screenshots/v2/mobile/02-register.png) | |
+| Dashboard | ![Dashboard Mobile](screenshots/v2/mobile/03-dashboard.png) | |
+| Properties | ![Properties Mobile](screenshots/v2/mobile/04-properties.png) | |
+| Units | ![Units Mobile](screenshots/v2/mobile/05-units.png) | |
+| Tenants | ![Tenants Mobile](screenshots/v2/mobile/06-tenants.png) | |
+| Agreements | ![Agreements Mobile](screenshots/v2/mobile/07-agreements.png) | |
+| Invoices | ![Invoices Mobile](screenshots/v2/mobile/08-invoices.png) | |
+| Payments | ![Payments Mobile](screenshots/v2/mobile/09-payments.png) | |
+| Expenses | ![Expenses Mobile](screenshots/v2/mobile/10-expenses.png) | |
+| Reports | ![Reports Mobile](screenshots/v2/mobile/11-reports.png) | |
+| **Occupancy** | ![Occupancy Mobile Light](screenshots/occupancy-iphone15-light-viewport.png) | ![Occupancy Mobile Dark](screenshots/occupancy-iphone15-dark-viewport.png) |
+| Settings | ![Settings Mobile](screenshots/v2/mobile/13-settings.png) | |
 
 ## Key Capabilities
 
