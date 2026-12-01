@@ -16,7 +16,11 @@ interface MobileCardListProps<T> {
   }>;
   expandContent?: (item: T, onClose: () => void) => ComponentChildren;
   emptyState?: ComponentChildren;
+  /** Stable identity for each row so filters/pagination do not reuse expanded state. */
+  getKey?: (item: T) => string;
   loading?: boolean;
+  /** Keep the current cards mounted and dim them while a filter/page loads. */
+  refreshing?: boolean;
   skeletonCount?: number;
 }
 
@@ -27,12 +31,14 @@ export function MobileCardList<T>({
   secondaryActions,
   expandContent,
   emptyState,
+  getKey,
   loading = false,
+  refreshing = false,
   skeletonCount = 3,
 }: MobileCardListProps<T>) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
-  if (loading) {
+  if (loading || (refreshing && items.length === 0)) {
     return (
       <div className="space-y-3 lg:hidden" role="list" aria-label="Loading items">
         {Array.from({ length: skeletonCount }).map((_, i) => (
@@ -57,9 +63,14 @@ export function MobileCardList<T>({
   }
 
   return (
-    <div className="space-y-3 lg:hidden" role="list" aria-label="Items">
+    <div
+      className={`space-y-3 transition-opacity lg:hidden ${refreshing ? 'opacity-60' : ''}`}
+      role="list"
+      aria-label="Items"
+      aria-busy={refreshing || undefined}
+    >
       {items.map((item, index) => {
-        const itemId = `card-${index}`;
+        const itemId = getKey ? getKey(item) : `card-${index}`;
         const isExpanded = expandedId === itemId;
         const primary = primaryAction?.(item);
         const primaryConfig =

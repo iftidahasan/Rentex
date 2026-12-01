@@ -2,10 +2,11 @@ import { useState, useEffect } from 'preact/hooks';
 import { agreementApi, unitApi, tenantApi } from '../utils/api';
 import { formatCurrency, formatDate, getCurrentDateInDhaka, takaInputToPaisa } from '../../shared/utils';
 import { showToast } from '../components/Toaster';
-import { PageSkeleton } from '../components/LoadingSpinner';
 import { Modal } from '../components/Modal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { MobileCardList } from '../components/MobileCardList';
+import { DataSectionLoading, InlineRefreshing } from '../components/InlineLoading';
+import { useInlineQuery } from '../hooks/useInlineQuery';
 
 interface Agreement {
   id: string;
@@ -43,11 +44,26 @@ interface TenantOption {
 }
 
 export function AgreementsPage() {
-  const [agreements, setAgreements] = useState<Agreement[]>([]);
   const [vacantUnits, setVacantUnits] = useState<VacantUnit[]>([]);
   const [tenants, setTenants] = useState<TenantOption[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [referenceLoading, setReferenceLoading] = useState(true);
   const [filters, setFilters] = useState({ status: '', unitId: '', tenantId: '' });
+
+  const agreementsQuery = useInlineQuery(
+    async () => {
+      const res = await agreementApi.list(filters);
+      return res.success ? (res.data.agreements as Agreement[]) : [];
+    },
+    [filters.status, filters.unitId, filters.tenantId],
+    {
+      initialData: [] as Agreement[],
+      onError: (error: any) => {
+        showToast({ type: 'error', title: 'Failed to load agreements', message: error.message });
+      },
+    }
+  );
+  const { data: agreements, initialLoading, refreshing, reload } = agreementsQuery;
+
   const [showModal, setShowModal] = useState(false);
   const [editingAgreement, setEditingAgreement] = useState<Agreement | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState<string | null>(null);
@@ -64,27 +80,24 @@ export function AgreementsPage() {
     notes: '',
   });
 
-  const loadData = async () => {
+  const loadReferenceData = async () => {
     try {
-      setLoading(true);
-      const [agreementsRes, unitsRes, tenantsRes] = await Promise.all([
-        agreementApi.list(filters),
+      const [unitsRes, tenantsRes] = await Promise.all([
         unitApi.getVacant(),
         tenantApi.list({ status: 'active' }),
       ]);
-      if (agreementsRes.success) setAgreements(agreementsRes.data.agreements);
       if (unitsRes.success) setVacantUnits(unitsRes.data.units);
       if (tenantsRes.success) setTenants(tenantsRes.data.tenants);
     } catch (error: any) {
-      showToast({ type: 'error', title: 'Failed to load data', message: error.message });
+      showToast({ type: 'error', title: 'Failed to load agreement options', message: error.message });
     } finally {
-      setLoading(false);
+      setReferenceLoading(false);
     }
   };
 
   useEffect(() => {
-    loadData();
-  }, [filters.status, filters.unitId, filters.tenantId]);
+    loadReferenceData();
+  }, []);
 
   const openCreateModal = () => {
     setEditingAgreement(null);
@@ -140,13 +153,15 @@ export function AgreementsPage() {
         const res = await agreementApi.update(editingAgreement.id, data);
         if (res.success) {
           showToast({ type: 'success', title: 'Agreement updated' });
-          loadData();
+          reload();
+          loadReferenceData();
         }
       } else {
         const res = await agreementApi.create(data);
         if (res.success) {
           showToast({ type: 'success', title: 'Agreement created' });
-          loadData();
+          reload();
+          loadReferenceData();
         }
       }
       setShowModal(false);
@@ -161,15 +176,14 @@ export function AgreementsPage() {
       const res = await agreementApi.update(agreementId, { status: 'terminated' });
       if (res.success) {
         showToast({ type: 'success', title: 'Agreement terminated' });
-        loadData();
+        reload();
+        loadReferenceData();
       }
     } catch (error: any) {
       showToast({ type: 'error', title: 'Failed to terminate', message: error.message });
     }
     setShowDeleteConfirm(null);
   };
-
-  if (loading) return <PageSkeleton variant="agreements" />;
 
   return (
     <div className="space-y-6">
@@ -178,12 +192,12 @@ export function AgreementsPage() {
           <h1 className="page-title">Rental agreements</h1>
           <p className="page-subtitle">Active tenancies, rent terms and billing schedules across your portfolio.</p>
         </div>
-        <button onClick={openCreateModal} className="btn-primary" disabled={vacantUnits.length === 0 || tenants.length === 0}>
+        <button onClick={openCreateModal} className="btn-primary" disabled={referenceLoading || vacantUnits.length === 0 || tenants.length === 0}>
           <PlusIcon /> Create agreement
         </button>
       </div>
 
-      {(vacantUnits.length === 0 || tenants.length === 0) && (
+      {!referenceLoading && (vacantUnits.length === 0 || tenants.length === 0) && (
         <div className="card border-amber-200 bg-amber-50/70 p-4 dark:border-amber-500/25 dark:bg-amber-500/10">
           <div className="flex items-start gap-3">
             <ExclamationIcon className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-600 dark:text-amber-400" />
@@ -213,74 +227,78 @@ export function AgreementsPage() {
             </select>
           </div>
         </div>
-        <div className="flex items-center justify-end pb-1.5 pl-1 text-[12px] text-ink-500 dark:text-ink-400">
-          {agreements.length} agreement{agreements.length === 1 ? '' : 's'}
+        <div className="flex items-center justify-end gap-2 pb-1.5 pl-1 text-[12px] text-ink-500 dark:text-ink-400">
+          {refreshing ? <InlineRefreshing /> : initialLoading ? 'Loading…' : `${agreements.length} agreement${agreements.length === 1 ? '' : 's'}`}
         </div>
       </div>
 
       {/* Agreements Table */}
       <div className="card hidden lg:block">
         <div className="table-container">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Unit</th>
-                <th>Tenant</th>
-                <th>Property / building</th>
-                <th>Start date</th>
-                <th>End date</th>
-                <th className="text-right">Monthly rent</th>
-                <th>Due day</th>
-                <th>Status</th>
-                <th className="text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {agreements.map((agreement) => (
-                <tr key={agreement.id}>
-                  <td className="cell-primary whitespace-nowrap">{agreement.unit_number}</td>
-                  <td>
-                    <div className="cell-primary">{agreement.tenant_name}</div>
-                    <div className="cell-muted">{agreement.tenant_phone}</div>
-                  </td>
-                  <td>
-                    <div className="text-[13px]">{agreement.property_name}</div>
-                    <div className="cell-muted">{agreement.building_name}</div>
-                  </td>
-                  <td className="whitespace-nowrap text-[12.5px] text-ink-500 dark:text-ink-400">{formatDate(agreement.start_date)}</td>
-                  <td className="whitespace-nowrap text-[12.5px] text-ink-500 dark:text-ink-400">{agreement.end_date ? formatDate(agreement.end_date) : '—'}</td>
-                  <td className="money whitespace-nowrap text-right">{formatCurrency(agreement.monthly_rent_paisa)}</td>
-                  <td className="text-[12.5px] text-ink-500 dark:text-ink-400">{agreement.rent_due_day}</td>
-                  <td><span className={`badge ${getStatusBadge(agreement.status)}`}>{agreement.status}</span></td>
-                  <td>
-                    <div className="flex items-center justify-end gap-1">
-                      <button onClick={() => openEditModal(agreement)} className="btn-icon h-8 w-8" aria-label="Edit agreement" title="Edit agreement">
-                        <EditIcon />
-                      </button>
-                      {agreement.status === 'active' && (
-                        <button onClick={() => setShowDeleteConfirm(agreement.id)} className="btn-icon h-8 w-8 text-red-600 hover:border-red-200 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:border-red-500/30 dark:hover:bg-red-500/10" aria-label="Terminate agreement" title="Terminate agreement">
-                          <XIcon />
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {agreements.length === 0 && (
+          {initialLoading || (refreshing && agreements.length === 0) ? (
+            <DataSectionLoading variant="table" columns={9} />
+          ) : (
+            <table className={`table transition-opacity ${refreshing ? 'opacity-60' : ''}`} aria-busy={refreshing || undefined}>
+              <thead>
                 <tr>
-                  <td colSpan={9} className="py-12">
-                    <div className="empty-state">
-                      <div className="empty-state-icon">
-                        <DocumentIcon />
-                      </div>
-                      <p className="empty-state-title">No agreements found</p>
-                      <p className="empty-state-description">Link a tenant to a vacant unit to start billing rent.</p>
-                    </div>
-                  </td>
+                  <th>Unit</th>
+                  <th>Tenant</th>
+                  <th>Property / building</th>
+                  <th>Start date</th>
+                  <th>End date</th>
+                  <th className="text-right">Monthly rent</th>
+                  <th>Due day</th>
+                  <th>Status</th>
+                  <th className="text-right">Actions</th>
                 </tr>
-              )}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {agreements.map((agreement) => (
+                  <tr key={agreement.id}>
+                    <td className="cell-primary whitespace-nowrap">{agreement.unit_number}</td>
+                    <td>
+                      <div className="cell-primary">{agreement.tenant_name}</div>
+                      <div className="cell-muted">{agreement.tenant_phone}</div>
+                    </td>
+                    <td>
+                      <div className="text-[13px]">{agreement.property_name}</div>
+                      <div className="cell-muted">{agreement.building_name}</div>
+                    </td>
+                    <td className="whitespace-nowrap text-[12.5px] text-ink-500 dark:text-ink-400">{formatDate(agreement.start_date)}</td>
+                    <td className="whitespace-nowrap text-[12.5px] text-ink-500 dark:text-ink-400">{agreement.end_date ? formatDate(agreement.end_date) : '—'}</td>
+                    <td className="money whitespace-nowrap text-right">{formatCurrency(agreement.monthly_rent_paisa)}</td>
+                    <td className="text-[12.5px] text-ink-500 dark:text-ink-400">{agreement.rent_due_day}</td>
+                    <td><span className={`badge ${getStatusBadge(agreement.status)}`}>{agreement.status}</span></td>
+                    <td>
+                      <div className="flex items-center justify-end gap-1">
+                        <button onClick={() => openEditModal(agreement)} className="btn-icon h-8 w-8" aria-label="Edit agreement" title="Edit agreement">
+                          <EditIcon />
+                        </button>
+                        {agreement.status === 'active' && (
+                          <button onClick={() => setShowDeleteConfirm(agreement.id)} className="btn-icon h-8 w-8 text-red-600 hover:border-red-200 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:border-red-500/30 dark:hover:bg-red-500/10" aria-label="Terminate agreement" title="Terminate agreement">
+                            <XIcon />
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+                {agreements.length === 0 && !initialLoading && !refreshing && (
+                  <tr>
+                    <td colSpan={9} className="py-12">
+                      <div className="empty-state">
+                        <div className="empty-state-icon">
+                          <DocumentIcon />
+                        </div>
+                        <p className="empty-state-title">No agreements found</p>
+                        <p className="empty-state-description">Link a tenant to a vacant unit to start billing rent.</p>
+                      </div>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          )}
         </div>
       </div>
 
@@ -338,6 +356,9 @@ export function AgreementsPage() {
             <p className="empty-state-description">Link a tenant to a vacant unit to start billing rent.</p>
           </div>
         }
+        loading={initialLoading}
+        refreshing={refreshing}
+        getKey={(agreement) => agreement.id}
       />
 
       {/* Agreement Modal */}

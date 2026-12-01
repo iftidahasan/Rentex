@@ -5,6 +5,7 @@ import { showToast } from '../components/Toaster';
 import { Modal } from '../components/Modal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { PageSkeleton } from '../components/LoadingSpinner';
+import { InlineRefreshing } from '../components/InlineLoading';
 
 interface Organization {
   id: string;
@@ -29,7 +30,8 @@ export function SettingsPage() {
   const [activeTab, setActiveTab] = useState<'profile' | 'organization' | 'members'>('profile');
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [inviteForm, setInviteForm] = useState({ email: '', role: 'staff' });
   const [showDeleteMemberConfirm, setShowDeleteMemberConfirm] = useState<string | null>(null);
@@ -53,6 +55,7 @@ export function SettingsPage() {
       showToast({ type: 'error', title: 'Failed to load data', message: error.message });
     } finally {
       setLoading(false);
+      setHasLoaded(true);
     }
   };
 
@@ -107,8 +110,9 @@ export function SettingsPage() {
 
   return (
     <div className="space-y-6 max-w-4xl">
-      <div className="page-header">
+      <div className="page-header flex flex-wrap items-center justify-between gap-3">
         <h1 className="page-title">Settings</h1>
+        {loading && hasLoaded && <InlineRefreshing label="Syncing settings…" />}
       </div>
 
       {/* Tabs */}
@@ -140,8 +144,26 @@ export function SettingsPage() {
 
         <div className="p-6">
           {activeTab === 'profile' && <ProfileTab user={user} currentOrg={currentOrg} />}
-          {activeTab === 'organization' && <OrganizationTab organizations={organizations} currentOrgId={user?.organization_id || ''} onSwitch={handleSwitchOrg} loading={loading} />}
-          {activeTab === 'members' && <MembersTab members={members} userId={user?.id || ''} onInvite={() => setShowInviteModal(true)} onUpdate={handleUpdateMember} onDelete={(id) => setShowDeleteMemberConfirm(id)} loading={loading} />}
+          {activeTab === 'organization' && (
+            <OrganizationTab
+              organizations={organizations}
+              currentOrgId={user?.organization_id || ''}
+              onSwitch={handleSwitchOrg}
+              loading={loading}
+              initialLoading={!hasLoaded}
+            />
+          )}
+          {activeTab === 'members' && (
+            <MembersTab
+              members={members}
+              userId={user?.id || ''}
+              onInvite={() => setShowInviteModal(true)}
+              onUpdate={handleUpdateMember}
+              onDelete={(id) => setShowDeleteMemberConfirm(id)}
+              loading={loading}
+              initialLoading={!hasLoaded}
+            />
+          )}
         </div>
       </div>
 
@@ -285,11 +307,14 @@ function ProfileTab({ user, currentOrg }: { user: any; currentOrg?: Organization
   );
 }
 
-function OrganizationTab({ organizations, currentOrgId, onSwitch, loading }: { organizations: Organization[]; currentOrgId: string; onSwitch: (id: string) => void; loading: boolean }) {
-  if (loading) return <PageSkeleton variant="settings" />;
+function OrganizationTab({ organizations, currentOrgId, onSwitch, loading, initialLoading }: { organizations: Organization[]; currentOrgId: string; onSwitch: (id: string) => void; loading: boolean; initialLoading: boolean }) {
+  if (initialLoading && organizations.length === 0) return <PageSkeleton variant="settings" />;
 
   return (
-    <div className="space-y-4">
+    <div
+      className={`space-y-4 transition-opacity ${loading ? 'opacity-60' : ''}`}
+      aria-busy={loading || undefined}
+    >
       {organizations.map((org) => (
         <div key={org.id} className={`p-4 border rounded-lg ${org.id === currentOrgId ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20' : 'border-gray-200 dark:border-gray-700'}`}>
           <div className="flex items-center justify-between">
@@ -317,20 +342,23 @@ function OrganizationTab({ organizations, currentOrgId, onSwitch, loading }: { o
   );
 }
 
-function MembersTab({ members, userId, onInvite, onUpdate, onDelete, loading }: { members: Member[]; userId: string; onInvite: () => void; onUpdate: (id: string, data: any) => void; onDelete: (id: string) => void; loading: boolean }) {
+function MembersTab({ members, userId, onInvite, onUpdate, onDelete, loading, initialLoading }: { members: Member[]; userId: string; onInvite: () => void; onUpdate: (id: string, data: any) => void; onDelete: (id: string) => void; loading: boolean; initialLoading: boolean }) {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h3 className="font-semibold text-gray-900 dark:text-white">Organization Members</h3>
-        <button onClick={onInvite} className="btn-primary">
+        <button onClick={onInvite} className="btn-primary" disabled={loading}>
           <PlusIcon /> Invite Member
         </button>
       </div>
 
-      {loading ? (
+      {initialLoading && members.length === 0 ? (
         <div className="flex justify-center py-12"><PageSkeleton variant="settings" /></div>
       ) : (
-        <div className="space-y-3">
+        <div
+          className={`space-y-3 transition-opacity ${loading ? 'opacity-60' : ''}`}
+          aria-busy={loading || undefined}
+        >
           {members.map((member) => (
             <div key={member.id} className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

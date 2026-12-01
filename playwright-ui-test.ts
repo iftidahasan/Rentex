@@ -12,6 +12,14 @@ async function login(page) {
   await page.waitForURL(`${BASE_URL}/`, { timeout: 15000 });
 }
 
+async function openTenantProfile(page, tenantName = 'Ahmed Ali') {
+  await page.goto(`${BASE_URL}/tenants`);
+  const row = page.locator('tbody tr', { hasText: tenantName }).first();
+  await row.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'View Profile' }).click();
+  await page.waitForURL(/\/tenants\/[^/]+$/);
+}
+
 test.describe('Tenant Lifecycle UI Tests', () => {
   test.beforeEach(async ({ page }) => {
     await login(page);
@@ -21,6 +29,25 @@ test.describe('Tenant Lifecycle UI Tests', () => {
     await page.goto(`${BASE_URL}/`);
     await expect(page.locator('h1:has-text("Portfolio overview")')).toBeVisible();
     await expect(page.locator('.stat-card')).toHaveCount(5);
+  });
+
+  test('Dashboard - Record Payment modal opens from an occupied unit', async ({ page }) => {
+    await page.goto(`${BASE_URL}/`);
+
+    // Open an occupied unit from the dashboard grid
+    const occupiedBadge = page.locator('.badge:has-text("Occupied")').first();
+    await expect(occupiedBadge).toBeVisible({ timeout: 10000 });
+    await occupiedBadge.locator('xpath=ancestor::button[contains(@class, "group")]').click();
+
+    // Wait for the unit drawer
+    await expect(page.locator('text=Current Tenant')).toBeVisible({ timeout: 5000 });
+    await page.getByRole('button', { name: 'Record Payment' }).click();
+
+    // Payment modal stacks above the drawer
+    await expect(page.getByRole('heading', { name: 'Record Payment' })).toBeVisible();
+    await expect(
+      page.locator('#recordPaymentInvoice').or(page.getByText('No outstanding invoices for this tenant/unit.'))
+    ).toBeVisible();
   });
 
   test('Occupancy page loads with unit cards and filters', async ({ page }) => {
@@ -65,8 +92,8 @@ test.describe('Tenant Lifecycle UI Tests', () => {
     await page.click('button:has-text("Onboard Tenant")');
     
     // Verify wizard opens
-    await expect(page.locator('text=Onboard Tenant')).toBeVisible();
-    await expect(page.locator('text=Step 1')).toBeVisible(); // or similar step indicator
+    await expect(page.getByRole('heading', { name: 'Onboard Tenant' })).toBeVisible();
+    await expect(page.locator('input[placeholder*="Search"]')).toBeVisible();
   });
 
   test('Tenant onboarding wizard Step 1 - Tenant search', async ({ page }) => {
@@ -81,24 +108,15 @@ test.describe('Tenant Lifecycle UI Tests', () => {
     await page.click('button:has-text("Onboard Tenant")');
     
     // Wizard should open
-    await expect(page.locator('text=Onboard Tenant')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Onboard Tenant' })).toBeVisible();
     
     // Step 1 should show tenant search
     await expect(page.locator('input[placeholder*="Search"]')).toBeVisible();
   });
 
   test('Tenant Profile page loads with ledger and actions', async ({ page }) => {
-    // Go to tenants page first
-    await page.goto(`${BASE_URL}/tenants`);
-    
-    // Click View Profile on first tenant
-    const viewProfileBtn = page.locator('button:has-text("View Profile")').first();
-    await expect(viewProfileBtn).toBeVisible({ timeout: 10000 });
-    await viewProfileBtn.click();
-    
-    // Should navigate to tenant profile
-    await page.waitForURL(/\/tenants\/[^/]+$/);
-    
+    await openTenantProfile(page);
+
     // Verify profile elements
     await expect(page.locator('h1.page-title')).toBeVisible();
     await expect(page.locator('text=Security Deposit Ledger')).toBeVisible();
@@ -107,11 +125,7 @@ test.describe('Tenant Lifecycle UI Tests', () => {
   });
 
   test('Tenant Profile - Record Payment modal opens', async ({ page }) => {
-    await page.goto(`${BASE_URL}/tenants`);
-    
-    const viewProfileBtn = page.locator('button:has-text("View Profile")').first();
-    await viewProfileBtn.click();
-    await page.waitForURL(/\/tenants\/[^/]+$/);
+    await openTenantProfile(page);
     
     // Click Record Payment button
     await page.click('button:has-text("Record Payment")');
@@ -122,11 +136,7 @@ test.describe('Tenant Lifecycle UI Tests', () => {
   });
 
   test('Tenant Profile - Record Deposit modal opens', async ({ page }) => {
-    await page.goto(`${BASE_URL}/tenants`);
-    
-    const viewProfileBtn = page.locator('button:has-text("View Profile")').first();
-    await viewProfileBtn.click();
-    await page.waitForURL(/\/tenants\/[^/]+$/);
+    await openTenantProfile(page);
     
     // Click Record Deposit button (if available)
     const recordDepositBtn = page.locator('button:has-text("Record Deposit")');
@@ -166,11 +176,7 @@ test.describe('Tenant Lifecycle UI Tests', () => {
   test('Dark mode toggle works', async ({ page }) => {
     await page.goto(`${BASE_URL}/`);
     
-    const themeToggle = page.locator('button[aria-label*="theme" i], button:has(svg)').filter({ hasText: /theme|dark|light/i }).first();
-    // Try to find theme toggle in header
-    const header = page.locator('header, .page-header').first();
-    const toggleBtn = header.locator('button').last();
-    
+    const toggleBtn = page.getByRole('button', { name: /switch to dark mode/i });
     if (await toggleBtn.isVisible({ timeout: 2000 })) {
       await toggleBtn.click();
       await page.waitForTimeout(200);
@@ -256,5 +262,290 @@ test.describe('API Integration Tests', () => {
     expect(onboardData.data.tenantId).toBeDefined();
     expect(onboardData.data.agreementId).toBeDefined();
     expect(onboardData.data.unitId).toBe(unitId);
+  });
+});
+
+test.describe('Inline interaction UI (no full-page reload)', () => {
+  test.beforeEach(async ({ page }) => {
+    await login(page);
+  });
+
+  test('Invoices - status filter and pagination keep the page mounted', async ({ page }) => {
+    await page.goto(`${BASE_URL}/invoices`, { waitUntil: 'networkidle' });
+    await expect(page.locator('h1:has-text("Rent invoices")')).toBeVisible();
+    await expect(page.locator('tbody tr').first()).toBeVisible();
+
+    await page.evaluate(() => {
+      const w = window as any;
+      w.__inlineMarkers = {
+        header: document.querySelector('h1'),
+        status: document.querySelector('#status'),
+        toolbar: document.querySelector('.toolbar'),
+        table: document.querySelector('table'),
+        url: location.href,
+      };
+    });
+
+    await page.route('**/api/invoices*', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      await route.continue();
+    });
+
+    const filtered = page.waitForResponse((res) =>
+      res.request().method() === 'GET' &&
+      res.url().includes('/api/invoices') &&
+      res.url().includes('status=paid')
+    );
+    await page.selectOption('#status', 'paid');
+
+    // Old rows must stay visible while the filtered request is in flight.
+    await expect(page.locator('tbody tr').first()).toBeVisible();
+    await expect(page.locator('table').first()).toHaveAttribute('aria-busy', 'true');
+    await expect(page.locator('[role="status"]').filter({ hasText: 'Updating' }).first()).toBeVisible();
+    await expect(page.locator('.animate-pulse')).toHaveCount(0);
+
+    await filtered;
+    await expect(page.locator('.toolbar')).toContainText('100 invoices');
+    await expect(page.getByText('Page 1 of 5').first()).toBeVisible();
+
+    const pageTwo = page.waitForResponse((res) =>
+      res.request().method() === 'GET' &&
+      res.url().includes('/api/invoices') &&
+      res.url().includes('page=2')
+    );
+    await page.locator('button[aria-label="Next page"]:visible').click();
+
+    // Pagination swaps rows only; the table and toolbar stay in place.
+    await expect(page.locator('tbody tr').first()).toBeVisible();
+    await expect(page.locator('.animate-pulse')).toHaveCount(0);
+    await pageTwo;
+    await expect(page.getByText('Page 2 of 5').first()).toBeVisible();
+
+    const stable = await page.evaluate(() => {
+      const w = window as any;
+      return (
+        w.__inlineMarkers.header === document.querySelector('h1') &&
+        w.__inlineMarkers.status === document.querySelector('#status') &&
+        w.__inlineMarkers.toolbar === document.querySelector('.toolbar') &&
+        w.__inlineMarkers.table === document.querySelector('table') &&
+        w.__inlineMarkers.url === location.href
+      );
+    });
+    expect(stable).toBe(true);
+    expect(new URL(page.url()).pathname).toBe('/invoices');
+  });
+
+  test('Tenants - search updates rows inline after debounce', async ({ page }) => {
+    await page.goto(`${BASE_URL}/tenants`, { waitUntil: 'networkidle' });
+    await expect(page.locator('tbody tr').first()).toBeVisible();
+
+    const beforeText = await page.locator('.toolbar').innerText();
+    const beforeCount = Number((beforeText.match(/(\d+)\s+tenants?/) || [])[1]);
+    expect(beforeCount).toBeGreaterThan(1);
+
+    await page.evaluate(() => {
+      const w = window as any;
+      w.__inlineMarkers = {
+        header: document.querySelector('h1'),
+        search: document.querySelector('#search'),
+        toolbar: document.querySelector('.toolbar'),
+        table: document.querySelector('table'),
+        url: location.href,
+      };
+    });
+
+    await page.route('**/api/tenants*', async (route) => {
+      if (route.request().url().includes('search=')) {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      }
+      await route.continue();
+    });
+
+    const searched = page.waitForResponse((res) =>
+      res.request().method() === 'GET' &&
+      res.url().includes('/api/tenants') &&
+      res.url().includes('search=Ahmed')
+    );
+    await page.locator('#search').fill('Ahmed');
+    await expect(page.locator('#search')).toHaveValue('Ahmed');
+
+    // Rows stay mounted through debounce + request; no page skeleton.
+    await expect(page.locator('table')).toHaveAttribute('aria-busy', 'true', { timeout: 3000 });
+    await expect(page.locator('.animate-pulse')).toHaveCount(0);
+    await searched;
+
+    await expect(page.locator('tbody tr').first()).toContainText('Ahmed Ali');
+    await expect(page.locator('.toolbar')).toContainText(/(?:^|\D)1 tenant\b/);
+
+    const stable = await page.evaluate(() => {
+      const w = window as any;
+      return (
+        w.__inlineMarkers.header === document.querySelector('h1') &&
+        w.__inlineMarkers.search === document.querySelector('#search') &&
+        w.__inlineMarkers.toolbar === document.querySelector('.toolbar') &&
+        w.__inlineMarkers.table === document.querySelector('table') &&
+        w.__inlineMarkers.url === location.href
+      );
+    });
+    expect(stable).toBe(true);
+  });
+
+  test('Dashboard - date range change keeps KPIs and charts mounted', async ({ page }) => {
+    await page.goto(`${BASE_URL}/`, { waitUntil: 'networkidle' });
+    await expect(page.locator('.stat-card')).toHaveCount(5);
+    await expect(page.locator('table').first()).toBeVisible();
+
+    await page.evaluate(() => {
+      const w = window as any;
+      w.__inlineMarkers = {
+        header: document.querySelector('h1'),
+        stat: document.querySelector('.stat-card'),
+        date: document.querySelector('#dashStartDate'),
+        url: location.href,
+      };
+    });
+
+    await page.route('**/api/dashboard/combined*', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      await route.continue();
+    });
+
+    const refreshed = page.waitForResponse((res) =>
+      res.request().method() === 'GET' &&
+      res.url().includes('/api/dashboard/combined') &&
+      res.url().includes('startDate=2026-11-15')
+    );
+    await page.locator('#dashStartDate').fill('2026-11-15');
+    await page.locator('#dashStartDate').dispatchEvent('change');
+
+    await expect(page.locator('.stat-card')).toHaveCount(5);
+    await expect(page.locator('[role="status"]').filter({ hasText: 'Updating dashboard' }).first()).toBeVisible();
+    await expect(page.locator('.animate-pulse')).toHaveCount(0);
+
+    await refreshed;
+    await expect(page.locator('.stat-card')).toHaveCount(5);
+
+    const stable = await page.evaluate(() => {
+      const w = window as any;
+      return (
+        w.__inlineMarkers.header === document.querySelector('h1') &&
+        w.__inlineMarkers.stat === document.querySelector('.stat-card') &&
+        w.__inlineMarkers.date === document.querySelector('#dashStartDate') &&
+        w.__inlineMarkers.url === location.href
+      );
+    });
+    expect(stable).toBe(true);
+  });
+
+  test('Reports - date range change keeps the current report visible', async ({ page }) => {
+    await page.goto(`${BASE_URL}/reports`, { waitUntil: 'networkidle' });
+    await expect(page.locator('h1:has-text("Reports")')).toBeVisible();
+    await expect(page.locator('[role="tablist"]')).toBeVisible();
+    const panel = page.getByRole('tabpanel');
+    await expect(panel.getByText('Rent Billed', { exact: true })).toBeVisible();
+
+    await page.evaluate(() => {
+      const w = window as any;
+      w.__inlineMarkers = {
+        header: document.querySelector('h1'),
+        tabs: document.querySelector('[role="tablist"]'),
+        panel: document.querySelector('[role="tabpanel"]'),
+        date: document.querySelector('#startDate'),
+        url: location.href,
+      };
+    });
+
+    await page.route('**/api/reports/property*', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      await route.continue();
+    });
+
+    const refreshed = page.waitForResponse((res) =>
+      res.request().method() === 'GET' &&
+      res.url().includes('/api/reports/property') &&
+      res.url().includes('startDate=2026-11-15')
+    );
+    await page.locator('#startDate').fill('2026-11-15');
+    await page.locator('#startDate').dispatchEvent('change');
+
+    // Previous report stays rendered (dimmed) while the new range loads.
+    await expect(panel.getByText('Rent Billed', { exact: true })).toBeVisible();
+    await expect(panel).toHaveAttribute('aria-busy', 'true');
+    await expect(panel).toHaveClass(/opacity-60/);
+    await expect(page.locator('[role="status"]').filter({ hasText: 'Updating report' }).first()).toBeVisible();
+    await expect(page.locator('.animate-pulse')).toHaveCount(0);
+
+    await refreshed;
+
+    const stable = await page.evaluate(() => {
+      const w = window as any;
+      return (
+        w.__inlineMarkers.header === document.querySelector('h1') &&
+        w.__inlineMarkers.tabs === document.querySelector('[role="tablist"]') &&
+        w.__inlineMarkers.panel === document.querySelector('[role="tabpanel"]') &&
+        w.__inlineMarkers.date === document.querySelector('#startDate') &&
+        w.__inlineMarkers.url === location.href
+      );
+    });
+    expect(stable).toBe(true);
+  });
+
+  test('Mobile invoices - filter and pagination update the card list only', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${BASE_URL}/invoices`, { waitUntil: 'networkidle' });
+
+    const cardList = page.locator('[role="list"][aria-label="Items"]');
+    await expect(cardList).toBeVisible();
+    await expect(page.locator('h1:has-text("Rent invoices")')).toBeVisible();
+
+    await page.evaluate(() => {
+      const w = window as any;
+      w.__inlineMarkers = {
+        header: document.querySelector('h1'),
+        toolbar: document.querySelector('.toolbar'),
+        list: document.querySelector('[role="list"][aria-label="Items"]'),
+        url: location.href,
+      };
+    });
+
+    await page.route('**/api/invoices*', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      await route.continue();
+    });
+
+    const filtered = page.waitForResponse((res) =>
+      res.request().method() === 'GET' &&
+      res.url().includes('/api/invoices') &&
+      res.url().includes('status=paid')
+    );
+    await page.selectOption('#status', 'paid');
+
+    await expect(cardList).toHaveAttribute('aria-busy', 'true');
+    await expect(page.locator('.animate-pulse')).toHaveCount(0);
+    await filtered;
+    await expect(page.getByText('Page 1 of 5').last()).toBeVisible();
+
+    const pageTwo = page.waitForResponse((res) =>
+      res.request().method() === 'GET' &&
+      res.url().includes('/api/invoices') &&
+      res.url().includes('page=2')
+    );
+    await page.locator('button[aria-label="Next page"]:visible').click();
+
+    await expect(cardList).toBeVisible();
+    await expect(page.locator('.animate-pulse')).toHaveCount(0);
+    await pageTwo;
+    await expect(page.getByText('Page 2 of 5').last()).toBeVisible();
+
+    const stable = await page.evaluate(() => {
+      const w = window as any;
+      return (
+        w.__inlineMarkers.header === document.querySelector('h1') &&
+        w.__inlineMarkers.toolbar === document.querySelector('.toolbar') &&
+        w.__inlineMarkers.list === document.querySelector('[role="list"][aria-label="Items"]') &&
+        w.__inlineMarkers.url === location.href
+      );
+    });
+    expect(stable).toBe(true);
   });
 });

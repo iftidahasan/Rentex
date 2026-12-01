@@ -2,11 +2,12 @@ import { useState, useEffect } from 'preact/hooks';
 import { unitApi, floorApi, buildingApi, propertyApi } from '../utils/api';
 import { formatCurrency, takaInputToPaisa } from '../../shared/utils';
 import { showToast } from '../components/Toaster';
-import { PageSkeleton } from '../components/LoadingSpinner';
 import { Modal, FormField, FormGrid, FormSection, FormActions, Input, Select } from '../components/Modal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { MobileCardList } from '../components/MobileCardList';
 import { TenantOnboardingWizard } from '../components/TenantOnboardingWizard';
+import { DataSectionLoading, InlineRefreshing } from '../components/InlineLoading';
+import { useInlineQuery } from '../hooks/useInlineQuery';
 
 interface Unit {
   id: string;
@@ -41,12 +42,27 @@ interface Property {
 }
 
 export function UnitsPage() {
-  const [units, setUnits] = useState<Unit[]>([]);
   const [floors, setFloors] = useState<Floor[]>([]);
   const [buildings, setBuildings] = useState<Building[]>([]);
   const [properties, setProperties] = useState<Property[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [referenceLoading, setReferenceLoading] = useState(true);
   const [filters, setFilters] = useState({ status: '', propertyId: '', buildingId: '', floorId: '' });
+
+  const unitsQuery = useInlineQuery(
+    async () => {
+      const res = await unitApi.list(filters);
+      return res.success ? (res.data.units as Unit[]) : [];
+    },
+    [filters.status, filters.propertyId, filters.buildingId, filters.floorId],
+    {
+      initialData: [] as Unit[],
+      onError: (error: any) => {
+        showToast({ type: 'error', title: 'Failed to load units', message: error.message });
+      },
+    }
+  );
+  const { data: units, initialLoading, refreshing, reload } = unitsQuery;
+
   const [showModal, setShowModal] = useState(false);
   const [showFloorModal, setShowFloorModal] = useState(false);
   const [editingUnit, setEditingUnit] = useState<Unit | null>(null);
@@ -68,7 +84,8 @@ export function UnitsPage() {
 
   const handleOnboardingSuccess = (result: { tenantId: string; agreementId: string; unitId: string }) => {
     showToast({ type: 'success', title: 'Tenant onboarded successfully' });
-    loadData();
+    reload();
+    loadReferenceData();
   };
 
   const openOnboardingWizard = (unitId: string) => {
@@ -76,29 +93,26 @@ export function UnitsPage() {
     setShowOnboardingWizard(true);
   };
 
-  const loadData = async () => {
+  const loadReferenceData = async () => {
     try {
-      setLoading(true);
-      const [unitsRes, floorsRes, buildingsRes, propsRes] = await Promise.all([
-        unitApi.list(filters),
+      const [floorsRes, buildingsRes, propsRes] = await Promise.all([
         floorApi.list(),
         buildingApi.list(),
         propertyApi.list(),
       ]);
-      if (unitsRes.success) setUnits(unitsRes.data.units);
       if (floorsRes.success) setFloors(floorsRes.data.floors);
       if (buildingsRes.success) setBuildings(buildingsRes.data.buildings);
       if (propsRes.success) setProperties(propsRes.data.properties);
     } catch (error: any) {
-      showToast({ type: 'error', title: 'Failed to load data', message: error.message });
+      showToast({ type: 'error', title: 'Failed to load unit options', message: error.message });
     } finally {
-      setLoading(false);
+      setReferenceLoading(false);
     }
   };
 
   useEffect(() => {
-    loadData();
-  }, [filters.status, filters.propertyId, filters.buildingId, filters.floorId]);
+    loadReferenceData();
+  }, []);
 
   const visibleBuildings = filters.propertyId
     ? buildings.filter((b) => b.property_id === filters.propertyId)
@@ -156,13 +170,13 @@ export function UnitsPage() {
         const res = await unitApi.update(editingUnit.id, data);
         if (res.success) {
           showToast({ type: 'success', title: 'Unit updated' });
-          loadData();
+          reload();
         }
       } else {
         const res = await unitApi.create(data);
         if (res.success) {
           showToast({ type: 'success', title: 'Unit created' });
-          loadData();
+          reload();
         }
       }
       setShowModal(false);
@@ -178,7 +192,8 @@ export function UnitsPage() {
       if (res.success) {
         showToast({ type: 'success', title: 'Floor added' });
         setShowFloorModal(false);
-        loadData();
+        reload();
+        loadReferenceData();
       }
     } catch (error: any) {
       showToast({ type: 'error', title: 'Failed to create floor', message: error.message });
@@ -190,15 +205,13 @@ export function UnitsPage() {
       const res = await unitApi.delete(unitId);
       if (res.success) {
         showToast({ type: 'success', title: 'Unit deleted' });
-        loadData();
+        reload();
       }
     } catch (error: any) {
       showToast({ type: 'error', title: 'Failed to delete', message: error.message });
     }
     setShowDeleteConfirm(null);
   };
-
-  if (loading) return <PageSkeleton variant="units" />;
 
   return (
     <div className="space-y-6">
@@ -208,10 +221,10 @@ export function UnitsPage() {
           <p className="page-subtitle">Every unit across your buildings, with rent, deposit and occupancy status.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={openCreateFloorModal} className="btn-secondary">
+          <button type="button" onClick={openCreateFloorModal} className="btn-secondary" disabled={referenceLoading}>
             <PlusIcon /> Add floor
           </button>
-          <button type="button" onClick={openCreateModal} className="btn-primary">
+          <button type="button" onClick={openCreateModal} className="btn-primary" disabled={referenceLoading}>
             <PlusIcon /> Add unit
           </button>
         </div>
@@ -257,76 +270,80 @@ export function UnitsPage() {
             </select>
           </div>
         </div>
-        <div className="flex items-center justify-end pb-1.5 pl-1 text-[12px] text-ink-500 dark:text-ink-400">
-          {units.length} unit{units.length === 1 ? '' : 's'}
+        <div className="flex items-center justify-end gap-2 pb-1.5 pl-1 text-[12px] text-ink-500 dark:text-ink-400">
+          {refreshing ? <InlineRefreshing /> : initialLoading ? 'Loading…' : `${units.length} unit${units.length === 1 ? '' : 's'}`}
         </div>
       </div>
 
       {/* Units Table */}
       <div className="card hidden lg:block">
         <div className="table-container">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Unit</th>
-                <th>Property / building / floor</th>
-                <th>Type</th>
-                <th className="text-right">Monthly rent</th>
-                <th className="text-right">Deposit</th>
-                <th>Status</th>
-                <th className="text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {units.map((unit) => (
-                <tr key={unit.id}>
-                  <td className="cell-primary whitespace-nowrap">{unit.unit_number}</td>
-                  <td>
-                    <div className="text-[13px] text-ink-900 dark:text-ink-100">{unit.property_name}</div>
-                    <div className="cell-muted">{unit.building_name} · {unit.floor_label}</div>
-                  </td>
-                  <td><span className="badge badge-gray capitalize">{unit.unit_type}</span></td>
-                  <td className="money whitespace-nowrap text-right">{formatCurrency(unit.monthly_rent_paisa)}</td>
-                  <td className="money whitespace-nowrap text-right text-ink-500 dark:text-ink-400">{formatCurrency(unit.security_deposit_paisa)}</td>
-                  <td><span className={`badge ${getStatusBadge(unit.occupancy_status)}`}>{unit.occupancy_status}</span></td>
-                  <td>
-                    <div className="flex items-center justify-end gap-1">
-                      {unit.occupancy_status === 'vacant' && (
-                        <button
-                          type="button"
-                          onClick={() => { openOnboardingWizard(unit.id); }}
-                          className="btn-icon h-8 w-8"
-                          aria-label="Onboard tenant"
-                          title="Onboard tenant"
-                        >
-                          <UserPlusIcon />
-                        </button>
-                      )}
-                      <button type="button" onClick={() => openEditModal(unit)} className="btn-icon h-8 w-8" aria-label="Edit unit" title="Edit unit">
-                        <EditIcon />
-                      </button>
-                      <button type="button" onClick={() => setShowDeleteConfirm(unit.id)} className="btn-icon h-8 w-8 text-red-600 hover:border-red-200 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:border-red-500/30 dark:hover:bg-red-500/10" aria-label="Delete unit" title="Delete unit">
-                        <TrashIcon />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {units.length === 0 && (
+          {initialLoading || (refreshing && units.length === 0) ? (
+            <DataSectionLoading variant="table" columns={7} />
+          ) : (
+            <table className={`table transition-opacity ${refreshing ? 'opacity-60' : ''}`} aria-busy={refreshing || undefined}>
+              <thead>
                 <tr>
-                  <td colSpan={7} className="py-12">
-                    <div className="empty-state">
-                      <div className="empty-state-icon">
-                        <DoorIcon />
-                      </div>
-                      <p className="empty-state-title">No units found</p>
-                      <p className="empty-state-description">Add floors and units to a property so you can start renting them out.</p>
-                    </div>
-                  </td>
+                  <th>Unit</th>
+                  <th>Property / building / floor</th>
+                  <th>Type</th>
+                  <th className="text-right">Monthly rent</th>
+                  <th className="text-right">Deposit</th>
+                  <th>Status</th>
+                  <th className="text-right">Actions</th>
                 </tr>
-              )}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {units.map((unit) => (
+                  <tr key={unit.id}>
+                    <td className="cell-primary whitespace-nowrap">{unit.unit_number}</td>
+                    <td>
+                      <div className="text-[13px] text-ink-900 dark:text-ink-100">{unit.property_name}</div>
+                      <div className="cell-muted">{unit.building_name} · {unit.floor_label}</div>
+                    </td>
+                    <td><span className="badge badge-gray capitalize">{unit.unit_type}</span></td>
+                    <td className="money whitespace-nowrap text-right">{formatCurrency(unit.monthly_rent_paisa)}</td>
+                    <td className="money whitespace-nowrap text-right text-ink-500 dark:text-ink-400">{formatCurrency(unit.security_deposit_paisa)}</td>
+                    <td><span className={`badge ${getStatusBadge(unit.occupancy_status)}`}>{unit.occupancy_status}</span></td>
+                    <td>
+                      <div className="flex items-center justify-end gap-1">
+                        {unit.occupancy_status === 'vacant' && (
+                          <button
+                            type="button"
+                            onClick={() => { openOnboardingWizard(unit.id); }}
+                            className="btn-icon h-8 w-8"
+                            aria-label="Onboard tenant"
+                            title="Onboard tenant"
+                          >
+                            <UserPlusIcon />
+                          </button>
+                        )}
+                        <button type="button" onClick={() => openEditModal(unit)} className="btn-icon h-8 w-8" aria-label="Edit unit" title="Edit unit">
+                          <EditIcon />
+                        </button>
+                        <button type="button" onClick={() => setShowDeleteConfirm(unit.id)} className="btn-icon h-8 w-8 text-red-600 hover:border-red-200 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:border-red-500/30 dark:hover:bg-red-500/10" aria-label="Delete unit" title="Delete unit">
+                          <TrashIcon />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+                {units.length === 0 && !initialLoading && !refreshing && (
+                  <tr>
+                    <td colSpan={7} className="py-12">
+                      <div className="empty-state">
+                        <div className="empty-state-icon">
+                          <DoorIcon />
+                        </div>
+                        <p className="empty-state-title">No units found</p>
+                        <p className="empty-state-description">Add floors and units to a property so you can start renting them out.</p>
+                      </div>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          )}
         </div>
       </div>
 
@@ -381,6 +398,9 @@ export function UnitsPage() {
             <p className="empty-state-description">Add floors and units to a property so you can start renting them out.</p>
           </div>
         }
+        loading={initialLoading}
+        refreshing={refreshing}
+        getKey={(unit) => unit.id}
       />
 
       {/* Unit Modal */}

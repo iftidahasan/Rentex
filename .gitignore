@@ -8,3 +8,6 @@ data/
 coverage/
 .DS_Store
 cookies.txt
+graphify-out/
+test-results/
+.opencode/

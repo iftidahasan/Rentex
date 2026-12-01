@@ -8,6 +8,7 @@ import {
 } from '../../shared/utils';
 import { showToast } from '../components/Toaster';
 import { PageSkeleton } from '../components/LoadingSpinner';
+import { InlineRefreshing } from '../components/InlineLoading';
 import { Modal, FormField, FormGrid, FormSection, FormActions, Input, Select } from '../components/Modal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { EmptyState, EmptyIllustrations } from '../components/EmptyState';
@@ -286,9 +287,9 @@ export function TenantProfilePage() {
     }
   };
 
-  if (loading) return <PageSkeleton variant="tenants" />;
+  if (loading && !data) return <PageSkeleton variant="tenants" />;
 
-  if (error || !data) {
+  if (!data) {
     return (
       <div className="space-y-6">
         <div className="page-header">
@@ -309,13 +310,14 @@ export function TenantProfilePage() {
   const { tenant, agreements, activeAgreement, depositLedger, transactions, summary } = data;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" aria-busy={loading || undefined}>
       {/* Header */}
       <div className="page-header flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
           <div className="flex items-center gap-3 mb-2">
             <h1 className="page-title">{tenant.name}</h1>
             <span className={`badge ${getStatusBadge(tenant.status)}`}>{tenant.status}</span>
+            {loading && <InlineRefreshing />}
           </div>
           <p className="page-subtitle">
             {tenant.phone} {tenant.email ? `· ${tenant.email}` : ''} {tenant.id_reference ? `· ID: ${tenant.id_reference}` : ''}

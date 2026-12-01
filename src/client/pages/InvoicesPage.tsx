@@ -16,6 +16,9 @@ import { InlineActionRow, ExpandablePaymentForm, ExpandableReminderForm } from '
 import { EmptyState, EmptyIllustrations } from '../components/EmptyState';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { MobileCardList } from '../components/MobileCardList';
+import { DataSectionLoading, InlineRefreshing } from '../components/InlineLoading';
+import { InlinePagination } from '../components/InlinePagination';
+import { useInlineQuery } from '../hooks/useInlineQuery';
 
 interface Invoice {
   id: string;
@@ -43,12 +46,69 @@ interface Agreement {
   unit_number: string;
 }
 
+interface Pagination {
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
+
+const PAGE_SIZE = 20;
+const EMPTY_PAGINATION: Pagination = { page: 1, pageSize: PAGE_SIZE, total: 0, totalPages: 0 };
+
 export function InvoicesPage() {
-  const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [agreements, setAgreements] = useState<Agreement[]>([]);
-  const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
+  const [page, setPage] = useState(1);
   const [filters, setFilters] = useState({ status: '', agreementId: '', tenantId: '', startDate: '', endDate: '' });
+
+  const invoicesQuery = useInlineQuery(
+    async () => {
+      const res = await invoiceApi.list({ ...filters, page, pageSize: PAGE_SIZE });
+      if (!res.success) {
+        return { invoices: [] as Invoice[], pagination: { ...EMPTY_PAGINATION, page } };
+      }
+      return {
+        invoices: res.data.invoices as Invoice[],
+        pagination: (res.data.pagination ?? { ...EMPTY_PAGINATION, page }) as Pagination,
+      };
+    },
+    [filters.status, filters.agreementId, filters.tenantId, filters.startDate, filters.endDate, page],
+    {
+      initialData: { invoices: [] as Invoice[], pagination: EMPTY_PAGINATION },
+      onError: (error: any) => {
+        showToast({ type: 'error', title: 'Failed to load invoices', message: error.message });
+      },
+    }
+  );
+  const { data: invoiceList, initialLoading, refreshing, reload } = invoicesQuery;
+  const invoices = invoiceList.invoices;
+  const pagination = invoiceList.pagination;
+
+  const updateFilters = (patch: Partial<typeof filters>) => {
+    setFilters((prev) => ({ ...prev, ...patch }));
+    setPage(1);
+  };
+
+  // If voiding/deleting the last row shortens the result set, fall back to the
+  // last valid page instead of showing an empty page.
+  useEffect(() => {
+    if (pagination.totalPages > 0 && page > pagination.totalPages) {
+      setPage(pagination.totalPages);
+    }
+  }, [page, pagination.totalPages]);
+
+  // Agreement options only power the generate modal. Fetch them once; changing
+  // an invoice filter must not re-download reference data.
+  useEffect(() => {
+    agreementApi.list({ status: 'active' })
+      .then((res) => {
+        if (res.success) setAgreements(res.data.agreements);
+      })
+      .catch((error: any) => {
+        showToast({ type: 'error', title: 'Failed to load agreements', message: error.message });
+      });
+  }, []);
 
   // Detail modal state
   const [showDetailModal, setShowDetailModal] = useState(false);
@@ -95,26 +155,6 @@ export function InvoicesPage() {
     prefetchReminderContext(invoiceId);
   };
 
-  const loadData = async () => {
-    try {
-      setLoading(true);
-      const [invoicesRes, agreementsRes] = await Promise.all([
-        invoiceApi.list(filters),
-        agreementApi.list({ status: 'active' }),
-      ]);
-      if (invoicesRes.success) setInvoices(invoicesRes.data.invoices);
-      if (agreementsRes.success) setAgreements(agreementsRes.data.agreements);
-    } catch (error: any) {
-      showToast({ type: 'error', title: 'Failed to load data', message: error.message });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadData();
-  }, [filters.status, filters.agreementId, filters.tenantId, filters.startDate, filters.endDate]);
-
   const openDetailModal = async (invoiceId: string) => {
     setShowDetailModal(true);
     setDetailLoading(true);
@@ -138,7 +178,7 @@ export function InvoicesPage() {
         showToast({ type: 'success', title: 'Invoice voided' });
         setShowVoidConfirm(null);
         setShowDetailModal(false);
-        loadData();
+        reload();
       }
     } catch (error: any) {
       showToast({ type: 'error', title: 'Cannot void invoice', message: error.message });
@@ -185,7 +225,7 @@ export function InvoicesPage() {
       });
       if (res.success) {
         showToast({ type: 'success', title: 'Invoices generated', message: `Created ${res.data.created.length} invoices, skipped ${res.data.skipped.length} duplicates` });
-        loadData();
+        reload();
         setShowGenerateModal(false);
       }
     } catch (error: any) {
@@ -290,8 +330,6 @@ export function InvoicesPage() {
     return eligibleStatuses.includes(invoice.status) && invoice.outstanding_paisa > 0;
   };
 
-  if (loading) return <PageSkeleton variant="invoices" />;
-
   return (
     <div className="space-y-6">
       <div className="page-header">
@@ -311,7 +349,7 @@ export function InvoicesPage() {
         <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="form-group mb-0 min-w-0">
             <label htmlFor="status" className="label">Status</label>
-            <select id="status" className="input" value={filters.status} onChange={(e: Event) => setFilters({ ...filters, status: (e.currentTarget as HTMLSelectElement).value })}>
+            <select id="status" className="input" value={filters.status} onChange={(e: Event) => updateFilters({ status: (e.currentTarget as HTMLSelectElement).value })}>
               <option value="">All Statuses</option>
               <option value="draft">Draft</option>
               <option value="issued">Issued</option>
@@ -323,133 +361,146 @@ export function InvoicesPage() {
           </div>
           <div className="form-group mb-0 min-w-0">
             <label htmlFor="startDate" className="label">From</label>
-            <input id="startDate" type="date" className="input" value={filters.startDate} onChange={(e: Event) => setFilters({ ...filters, startDate: (e.currentTarget as HTMLInputElement).value })} />
+            <input id="startDate" type="date" className="input" value={filters.startDate} onChange={(e: Event) => updateFilters({ startDate: (e.currentTarget as HTMLInputElement).value })} />
           </div>
           <div className="form-group mb-0 min-w-0">
             <label htmlFor="endDate" className="label">To</label>
-            <input id="endDate" type="date" className="input" value={filters.endDate} onChange={(e: Event) => setFilters({ ...filters, endDate: (e.currentTarget as HTMLInputElement).value })} />
+            <input id="endDate" type="date" className="input" value={filters.endDate} onChange={(e: Event) => updateFilters({ endDate: (e.currentTarget as HTMLInputElement).value })} />
           </div>
         </div>
-        <div className="flex items-center justify-end pb-1.5 pl-1 text-[12px] text-ink-500 dark:text-ink-400">
-          {invoices.length} invoice{invoices.length === 1 ? '' : 's'}
+        <div className="flex items-center justify-end gap-2 pb-1.5 pl-1 text-[12px] text-ink-500 dark:text-ink-400">
+          {refreshing ? <InlineRefreshing /> : initialLoading ? 'Loading…' : `${pagination.total} invoice${pagination.total === 1 ? '' : 's'}`}
         </div>
       </div>
 
       {/* Invoices Table */}
       <div className="card hidden lg:block">
         <div className="table-container">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Invoice</th>
-                <th>Tenant / unit</th>
-                <th>Period</th>
-                <th>Due</th>
-                <th className="text-right">Rent</th>
-                <th className="text-right">Paid</th>
-                <th className="text-right">Outstanding</th>
-                <th>Status</th>
-                <th className="text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {invoices.map((invoice) => (
-                <InlineActionRow
-                  key={invoice.id}
-                  rowId={invoice.id}
-                  primaryAction={
-                    canRemind(invoice) ? {
-                      label: 'Remind',
-                      icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg>`,
-                      onClick: () => openReminderModal(invoice),
-                      className: 'border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:bg-emerald-500/20',
-                    } : undefined
-                  }
-                  secondaryActions={[
-                    {
-                      label: 'View Details',
-                      icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>`,
-                      onClick: () => openDetailModal(invoice.id),
-                    },
-                    ...(canRemind(invoice) ? [] : [{
-                      label: 'Record Payment',
-                      icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>`,
-                      onClick: () => {
-                        setShowDetailModal(false);
-                        window.location.href = `/payments?invoice=${invoice.id}`;
-                      },
-                    }]),
-                  ]}
-                  expandContent={canRemind(invoice) ? (onClose) => (
-                    <ExpandableReminderForm
-                      invoice={{
-                        id: invoice.id,
-                        tenant_name: invoice.tenant_name,
-                        tenant_phone: '',
-                        unit_number: invoice.unit_number,
-                        building_name: invoice.building_name,
-                        property_name: invoice.property_name,
-                        outstanding_paisa: invoice.outstanding_paisa,
-                        due_date: invoice.due_date,
-                        status: invoice.status,
-                      }}
-                      reminderContext={{ phone: { valid: false, normalized: '', display: '', error: 'Load reminder to see phone' }, templates: { en: '', bn: '' } }}
-                      onSend={async () => {}}
-                      onCancel={onClose}
-                    />
-                  ) : invoice.outstanding_paisa > 0 ? (onClose) => (
-                    <ExpandablePaymentForm
-                      invoice={{
-                        id: invoice.id,
-                        tenant_name: invoice.tenant_name,
-                        unit_number: invoice.unit_number,
-                        building_name: invoice.building_name,
-                        property_name: invoice.property_name,
-                        outstanding_paisa: invoice.outstanding_paisa,
-                        total_paisa: invoice.total_paisa,
-                        paid_paisa: invoice.paid_paisa,
-                        due_date: invoice.due_date,
-                        status: invoice.status,
-                      }}
-                      onSubmit={async () => {}}
-                      onCancel={onClose}
-                    />
-                  ) : undefined}
-                  onMouseEnter={() => handleReminderMouseEnter(invoice.id)}
-                >
-                  <td className="cell-mono">INV-{invoice.id.slice(0, 8).toUpperCase()}</td>
-                  <td>
-                    <div className="cell-primary">{invoice.tenant_name}</div>
-                    <div className="cell-muted">{invoice.unit_number} · {invoice.property_name}</div>
-                  </td>
-                  <td className="whitespace-nowrap text-[12.5px] text-ink-500 dark:text-ink-400">
-                    {formatDate(invoice.billing_period_start)} → {formatDate(invoice.billing_period_end)}
-                  </td>
-                  <td className="whitespace-nowrap text-[12.5px]">{formatDate(invoice.due_date)}</td>
-                  <td className="money whitespace-nowrap text-right">{formatCurrency(invoice.total_paisa)}</td>
-                  <td className="money whitespace-nowrap text-right text-emerald-700 dark:text-emerald-400">{formatCurrency(invoice.paid_paisa)}</td>
-                  <td className={`money whitespace-nowrap text-right ${invoice.outstanding_paisa > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-ink-400'}`}>
-                    {formatCurrency(invoice.outstanding_paisa)}
-                  </td>
-                  <td><span className={`badge ${getStatusBadge(invoice.status)}`}>{invoice.status}</span></td>
-                </InlineActionRow>
-              ))}
-              {invoices.length === 0 && (
+          {initialLoading || (refreshing && invoices.length === 0) ? (
+            <DataSectionLoading variant="table" columns={9} />
+          ) : (
+            <table className={`table transition-opacity ${refreshing ? 'opacity-60' : ''}`} aria-busy={refreshing || undefined}>
+              <thead>
                 <tr>
-                  <td colSpan={9} className="py-12">
-                    <EmptyState
-                      illustration={EmptyIllustrations.Invoices}
-                      title="No invoices found"
-                      description="Generate rent for active agreements to create invoices."
-                      primaryAction={{ label: 'Generate Rent', onClick: () => setShowGenerateModal(true) }}
-                      secondaryAction={{ label: 'View Agreements', onClick: () => window.location.href = '/agreements' }}
-                    />
-                  </td>
+                  <th>Invoice</th>
+                  <th>Tenant / unit</th>
+                  <th>Period</th>
+                  <th>Due</th>
+                  <th className="text-right">Rent</th>
+                  <th className="text-right">Paid</th>
+                  <th className="text-right">Outstanding</th>
+                  <th>Status</th>
+                  <th className="text-right">Actions</th>
                 </tr>
-              )}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {invoices.map((invoice) => (
+                  <InlineActionRow
+                    key={invoice.id}
+                    rowId={invoice.id}
+                    primaryAction={
+                      canRemind(invoice) ? {
+                        label: 'Remind',
+                        icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg>`,
+                        onClick: () => openReminderModal(invoice),
+                        className: 'border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:bg-emerald-500/20',
+                      } : undefined
+                    }
+                    secondaryActions={[
+                      {
+                        label: 'View Details',
+                        icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>`,
+                        onClick: () => openDetailModal(invoice.id),
+                      },
+                      ...(canRemind(invoice) ? [] : [{
+                        label: 'Record Payment',
+                        icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>`,
+                        onClick: () => {
+                          setShowDetailModal(false);
+                          window.location.href = `/payments?invoice=${invoice.id}`;
+                        },
+                      }]),
+                    ]}
+                    expandContent={canRemind(invoice) ? (onClose) => (
+                      <ExpandableReminderForm
+                        invoice={{
+                          id: invoice.id,
+                          tenant_name: invoice.tenant_name,
+                          tenant_phone: '',
+                          unit_number: invoice.unit_number,
+                          building_name: invoice.building_name,
+                          property_name: invoice.property_name,
+                          outstanding_paisa: invoice.outstanding_paisa,
+                          due_date: invoice.due_date,
+                          status: invoice.status,
+                        }}
+                        reminderContext={{ phone: { valid: false, normalized: '', display: '', error: 'Load reminder to see phone' }, templates: { en: '', bn: '' } }}
+                        onSend={async () => {}}
+                        onCancel={onClose}
+                      />
+                    ) : invoice.outstanding_paisa > 0 ? (onClose) => (
+                      <ExpandablePaymentForm
+                        invoice={{
+                          id: invoice.id,
+                          tenant_name: invoice.tenant_name,
+                          unit_number: invoice.unit_number,
+                          building_name: invoice.building_name,
+                          property_name: invoice.property_name,
+                          outstanding_paisa: invoice.outstanding_paisa,
+                          total_paisa: invoice.total_paisa,
+                          paid_paisa: invoice.paid_paisa,
+                          due_date: invoice.due_date,
+                          status: invoice.status,
+                        }}
+                        onSubmit={async () => {}}
+                        onCancel={onClose}
+                      />
+                    ) : undefined}
+                    onMouseEnter={() => handleReminderMouseEnter(invoice.id)}
+                  >
+                    <td className="cell-mono">INV-{invoice.id.slice(0, 8).toUpperCase()}</td>
+                    <td>
+                      <div className="cell-primary">{invoice.tenant_name}</div>
+                      <div className="cell-muted">{invoice.unit_number} · {invoice.property_name}</div>
+                    </td>
+                    <td className="whitespace-nowrap text-[12.5px] text-ink-500 dark:text-ink-400">
+                      {formatDate(invoice.billing_period_start)} → {formatDate(invoice.billing_period_end)}
+                    </td>
+                    <td className="whitespace-nowrap text-[12.5px]">{formatDate(invoice.due_date)}</td>
+                    <td className="money whitespace-nowrap text-right">{formatCurrency(invoice.total_paisa)}</td>
+                    <td className="money whitespace-nowrap text-right text-emerald-700 dark:text-emerald-400">{formatCurrency(invoice.paid_paisa)}</td>
+                    <td className={`money whitespace-nowrap text-right ${invoice.outstanding_paisa > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-ink-400'}`}>
+                      {formatCurrency(invoice.outstanding_paisa)}
+                    </td>
+                    <td><span className={`badge ${getStatusBadge(invoice.status)}`}>{invoice.status}</span></td>
+                  </InlineActionRow>
+                ))}
+                {invoices.length === 0 && !initialLoading && !refreshing && (
+                  <tr>
+                    <td colSpan={9} className="py-12">
+                      <EmptyState
+                        illustration={EmptyIllustrations.Invoices}
+                        title="No invoices found"
+                        description="Generate rent for active agreements to create invoices."
+                        primaryAction={{ label: 'Generate Rent', onClick: () => setShowGenerateModal(true) }}
+                        secondaryAction={{ label: 'View Agreements', onClick: () => window.location.href = '/agreements' }}
+                      />
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          )}
         </div>
+        <InlinePagination
+          page={pagination.page}
+          pageSize={pagination.pageSize}
+          total={pagination.total}
+          totalPages={pagination.totalPages}
+          onPageChange={setPage}
+          busy={refreshing}
+          itemLabel="invoices"
+        />
       </div>
 
       {/* Mobile Card List */}
@@ -546,7 +597,20 @@ export function InvoicesPage() {
             secondaryAction={{ label: 'View Agreements', onClick: () => window.location.href = '/agreements' }}
           />
         }
-        loading={loading}
+        loading={initialLoading}
+        refreshing={refreshing}
+        getKey={(invoice) => invoice.id}
+      />
+
+      <InlinePagination
+        page={pagination.page}
+        pageSize={pagination.pageSize}
+        total={pagination.total}
+        totalPages={pagination.totalPages}
+        onPageChange={setPage}
+        busy={refreshing}
+        itemLabel="invoices"
+        className="card lg:hidden"
       />
 
       {/* Invoice Detail Modal */}

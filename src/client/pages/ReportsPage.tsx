@@ -1,8 +1,8 @@
-import { useState, useEffect } from 'preact/hooks';
+import { useState, useEffect, useRef } from 'preact/hooks';
 import { reportApi, propertyApi, ownerApi } from '../utils/api';
 import { formatCurrency, formatDate, getCurrentDateInDhaka, getDhakaDaysAgo } from '../../shared/utils';
 import { showToast } from '../components/Toaster';
-import { PageSkeleton } from '../components/LoadingSpinner';
+import { DataSectionLoading, InlineRefreshing } from '../components/InlineLoading';
 
 interface PropertyReport {
   property: any;
@@ -61,7 +61,10 @@ export function ReportsPage() {
   });
   const [properties, setProperties] = useState<any[]>([]);
   const [owners, setOwners] = useState<any[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [propertyLoading, setPropertyLoading] = useState(true);
+  const [tenantLoading, setTenantLoading] = useState(false);
+  const [monthlyLoading, setMonthlyLoading] = useState(false);
+  const [ownerLoading, setOwnerLoading] = useState(false);
 
   const [propertyReport, setPropertyReport] = useState<{ report: PropertyReport[]; totals: any } | null>(null);
   const [tenantReport, setTenantReport] = useState<{ report: TenantReport[]; totals: any } | null>(null);
@@ -72,6 +75,7 @@ export function ReportsPage() {
     propertyId: '',
     ownerId: '',
   });
+  const requestVersion = useRef({ property: 0, tenant: 0, monthly: 0, owner: 0 });
 
   useEffect(() => {
     loadPropertiesAndOwners();
@@ -96,7 +100,8 @@ export function ReportsPage() {
   };
 
   const loadPropertyReport = async () => {
-    setLoading(true);
+    const requestId = ++requestVersion.current.property;
+    setPropertyLoading(true);
     try {
       const res = await reportApi.getPropertyReport({
         ownerId: filters.ownerId || undefined,
@@ -104,57 +109,68 @@ export function ReportsPage() {
         startDate: dateRange.startDate,
         endDate: dateRange.endDate,
       });
-      if (res.success) setPropertyReport(res.data);
+      if (requestId === requestVersion.current.property && res.success) setPropertyReport(res.data);
     } catch (error: any) {
-      showToast({ type: 'error', title: 'Failed to load report', message: error.message });
+      if (requestId === requestVersion.current.property) {
+        showToast({ type: 'error', title: 'Failed to load report', message: error.message });
+      }
     } finally {
-      setLoading(false);
+      if (requestId === requestVersion.current.property) setPropertyLoading(false);
     }
   };
 
   const loadTenantReport = async () => {
-    setLoading(true);
+    const requestId = ++requestVersion.current.tenant;
+    setTenantLoading(true);
     try {
       const res = await reportApi.getTenantReport({
         propertyId: filters.propertyId || undefined,
         startDate: dateRange.startDate,
         endDate: dateRange.endDate,
       });
-      if (res.success) setTenantReport(res.data);
+      if (requestId === requestVersion.current.tenant && res.success) setTenantReport(res.data);
     } catch (error: any) {
-      showToast({ type: 'error', title: 'Failed to load report', message: error.message });
+      if (requestId === requestVersion.current.tenant) {
+        showToast({ type: 'error', title: 'Failed to load report', message: error.message });
+      }
     } finally {
-      setLoading(false);
+      if (requestId === requestVersion.current.tenant) setTenantLoading(false);
     }
   };
 
   const loadMonthlyReport = async () => {
-    setLoading(true);
+    const requestId = ++requestVersion.current.monthly;
+    setMonthlyLoading(true);
     try {
       const year = new Date(dateRange.endDate).getFullYear();
       const res = await reportApi.getMonthlyReport(year, filters.propertyId || undefined);
-      if (res.success) setMonthlyReport(res.data);
+      if (requestId === requestVersion.current.monthly && res.success) setMonthlyReport(res.data);
     } catch (error: any) {
-      showToast({ type: 'error', title: 'Failed to load report', message: error.message });
+      if (requestId === requestVersion.current.monthly) {
+        showToast({ type: 'error', title: 'Failed to load report', message: error.message });
+      }
     } finally {
-      setLoading(false);
+      if (requestId === requestVersion.current.monthly) setMonthlyLoading(false);
     }
   };
 
   const loadOwnerStatement = async () => {
     if (!filters.ownerId) return;
-    setLoading(true);
+    const requestId = ++requestVersion.current.owner;
+    setOwnerLoading(true);
     try {
       const res = await reportApi.getOwnerStatement({
         ownerId: filters.ownerId,
         startDate: dateRange.startDate,
         endDate: dateRange.endDate,
       });
-      if (res.success) setOwnerStatement(res.data);
+      if (requestId === requestVersion.current.owner && res.success) setOwnerStatement(res.data);
     } catch (error: any) {
-      showToast({ type: 'error', title: 'Failed to load statement', message: error.message });
+      if (requestId === requestVersion.current.owner) {
+        showToast({ type: 'error', title: 'Failed to load statement', message: error.message });
+      }
     } finally {
-      setLoading(false);
+      if (requestId === requestVersion.current.owner) setOwnerLoading(false);
     }
   };
 
@@ -173,7 +189,33 @@ export function ReportsPage() {
         loadOwnerStatement();
         break;
     }
-  }, [activeTab, dateRange, filters]);
+  }, [activeTab, dateRange.startDate, dateRange.endDate, filters.propertyId, filters.ownerId]);
+
+  const activeLoading = activeTab === 'property'
+    ? propertyLoading
+    : activeTab === 'tenant'
+      ? tenantLoading
+      : activeTab === 'monthly'
+        ? monthlyLoading
+        : ownerLoading;
+
+  const activeHasData = activeTab === 'property'
+    ? !!propertyReport
+    : activeTab === 'tenant'
+      ? !!tenantReport
+      : activeTab === 'monthly'
+        ? !!monthlyReport
+        : !!ownerStatement;
+
+  // Switch tabs without flashing the "select a date range" placeholder: a tab
+  // that has never loaded shows its skeleton until the effect starts its fetch.
+  const selectTab = (tab: typeof activeTab) => {
+    setActiveTab(tab);
+    if (tab === 'property' && !propertyReport) setPropertyLoading(true);
+    if (tab === 'tenant' && !tenantReport) setTenantLoading(true);
+    if (tab === 'monthly' && !monthlyReport) setMonthlyLoading(true);
+    if (tab === 'owner' && filters.ownerId && !ownerStatement) setOwnerLoading(true);
+  };
 
   const handleExportCsv = () => {
     const csvCell = (val: unknown) => `"${String(val ?? '').replace(/"/g, '""')}"`;
@@ -286,6 +328,7 @@ export function ReportsPage() {
             </select>
           </div>
         </div>
+        {activeLoading && activeHasData && <InlineRefreshing label="Updating report…" />}
       </div>
 
       {/* Tabs */}
@@ -302,7 +345,7 @@ export function ReportsPage() {
                 key={tab.id}
                 role="tab"
                 aria-selected={activeTab === tab.id}
-                onClick={() => setActiveTab(tab.id as any)}
+                onClick={() => selectTab(tab.id as any)}
                 className={`border-b-2 px-0.5 py-3 text-[13px] font-medium transition-colors ${
                   activeTab === tab.id
                     ? 'border-brand-600 text-brand-700 dark:border-brand-400 dark:text-brand-300'
@@ -316,19 +359,27 @@ export function ReportsPage() {
           </nav>
         </div>
 
-        <div className="p-5">
-          {activeTab === 'property' && <PropertyReportView report={propertyReport} loading={loading} />}
-          {activeTab === 'tenant' && <TenantReportView report={tenantReport} loading={loading} />}
-          {activeTab === 'monthly' && <MonthlyReportView report={monthlyReport} loading={loading} />}
-          {activeTab === 'owner' && <OwnerStatementView statement={ownerStatement} loading={loading} />}
+        <div
+          className={`p-5 transition-opacity ${activeLoading && activeHasData ? 'opacity-60' : ''}`}
+          role="tabpanel"
+          aria-busy={activeLoading || undefined}
+        >
+          {activeTab === 'property' && <PropertyReportView report={propertyReport} loading={propertyLoading} />}
+          {activeTab === 'tenant' && <TenantReportView report={tenantReport} loading={tenantLoading} />}
+          {activeTab === 'monthly' && <MonthlyReportView report={monthlyReport} loading={monthlyLoading} />}
+          {activeTab === 'owner' && <OwnerStatementView statement={ownerStatement} loading={ownerLoading} />}
         </div>
       </div>
     </div>
   );
 }
 
-function PropertyReportView({ report, loading }: { report: any; loading: boolean }) {  if (loading) return <PageSkeleton variant="reports" />;
-  if (!report) return <p className="text-center text-gray-500 dark:text-gray-400 py-12">Select date range to generate report</p>;
+function PropertyReportView({ report, loading }: { report: any; loading: boolean }) {
+  if (!report) {
+    return loading
+      ? <DataSectionLoading variant="table" columns={5} rows={6} />
+      : <p className="text-center text-gray-500 dark:text-gray-400 py-12">Select date range to generate report</p>;
+  }
 
   return (
     <div className="space-y-6">
@@ -407,8 +458,11 @@ function PropertyReportView({ report, loading }: { report: any; loading: boolean
 }
 
 function TenantReportView({ report, loading }: { report: any; loading: boolean }) {
-  if (loading) return <PageSkeleton variant="reports" />;
-  if (!report) return <p className="text-center text-gray-500 dark:text-gray-400 py-12">Select date range to generate report</p>;
+  if (!report) {
+    return loading
+      ? <DataSectionLoading variant="table" columns={6} rows={6} />
+      : <p className="text-center text-gray-500 dark:text-gray-400 py-12">Select date range to generate report</p>;
+  }
 
   return (
     <div className="space-y-6">
@@ -477,8 +531,11 @@ function TenantReportView({ report, loading }: { report: any; loading: boolean }
 }
 
 function MonthlyReportView({ report, loading }: { report: any; loading: boolean }) {
-  if (loading) return <PageSkeleton variant="reports" />;
-  if (!report) return <p className="text-center text-gray-500 dark:text-gray-400 py-12">Select date range to generate report</p>;
+  if (!report) {
+    return loading
+      ? <DataSectionLoading variant="table" columns={5} rows={6} />
+      : <p className="text-center text-gray-500 dark:text-gray-400 py-12">Select date range to generate report</p>;
+  }
 
   return (
     <div className="space-y-6">
@@ -546,8 +603,11 @@ function MonthlyReportView({ report, loading }: { report: any; loading: boolean 
 }
 
 function OwnerStatementView({ statement, loading }: { statement: any; loading: boolean }) {
-  if (loading) return <PageSkeleton variant="reports" />;
-  if (!statement) return <p className="text-center text-gray-500 dark:text-gray-400 py-12">Select an owner and date range</p>;
+  if (!statement) {
+    return loading
+      ? <DataSectionLoading variant="table" columns={4} rows={6} />
+      : <p className="text-center text-gray-500 dark:text-gray-400 py-12">Select an owner and date range</p>;
+  }
 
   return (
     <div className="space-y-6">

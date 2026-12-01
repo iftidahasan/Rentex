@@ -51,7 +51,8 @@ export default defineConfig({
   server: {
     port: 5678,
     strictPort: true,
-    allowedHosts: ['unmoralistic-pedro-nonorthographical.ngrok-free.dev'],
+    host: true,
+    allowedHosts: ['.ngrok-free.dev'],
     proxy: {
       '/api': {
         target: 'http://localhost:6757',

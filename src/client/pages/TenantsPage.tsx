@@ -1,12 +1,14 @@
-import { useState, useEffect } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import { tenantApi } from '../utils/api';
 import { showToast } from '../components/Toaster';
-import { PageSkeleton } from '../components/LoadingSpinner';
-import { Modal, FormField, FormGrid, FormSection, FormActions, Input, Select, Textarea } from '../components/Modal';
+import { Modal, FormField, FormGrid, FormSection, FormActions, Input, Select } from '../components/Modal';
 import { InlineActionRow } from '../components/InlineActionRow';
 import { EmptyState, EmptyIllustrations } from '../components/EmptyState';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { MobileCardList } from '../components/MobileCardList';
+import { DataSectionLoading, InlineRefreshing } from '../components/InlineLoading';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
+import { useInlineQuery } from '../hooks/useInlineQuery';
 
 interface Tenant {
   id: string;
@@ -20,9 +22,25 @@ interface Tenant {
 }
 
 export function TenantsPage() {
-  const [tenants, setTenants] = useState<Tenant[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [filters, setFilters] = useState({ status: '', search: '' });
+  const [statusFilter, setStatusFilter] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  const debouncedSearch = useDebouncedValue(searchInput.trim(), 300);
+
+  const tenantsQuery = useInlineQuery(
+    async () => {
+      const res = await tenantApi.list({ status: statusFilter || undefined, search: debouncedSearch || undefined });
+      return res.success ? (res.data.tenants as Tenant[]) : [];
+    },
+    [statusFilter, debouncedSearch],
+    {
+      initialData: [] as Tenant[],
+      onError: (error: any) => {
+        showToast({ type: 'error', title: 'Failed to load tenants', message: error.message });
+      },
+    }
+  );
+  const { data: tenants, initialLoading, refreshing, reload } = tenantsQuery;
+
   const [showModal, setShowModal] = useState(false);
   const [editingTenant, setEditingTenant] = useState<Tenant | null>(null);
   const [showStatusConfirm, setShowStatusConfirm] = useState<Tenant | null>(null);
@@ -34,22 +52,6 @@ export function TenantsPage() {
     emergencyContact: '',
     status: 'active',
   });
-
-  const loadData = async () => {
-    try {
-      setLoading(true);
-      const res = await tenantApi.list(filters);
-      if (res.success) setTenants(res.data.tenants);
-    } catch (error: any) {
-      showToast({ type: 'error', title: 'Failed to load tenants', message: error.message });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadData();
-  }, [filters.status, filters.search]);
 
   const openCreateModal = () => {
     setEditingTenant(null);
@@ -77,13 +79,13 @@ export function TenantsPage() {
         const res = await tenantApi.update(editingTenant.id, tenantForm);
         if (res.success) {
           showToast({ type: 'success', title: 'Tenant updated' });
-          loadData();
+          reload();
         }
       } else {
         const res = await tenantApi.create(tenantForm);
         if (res.success) {
           showToast({ type: 'success', title: 'Tenant created' });
-          loadData();
+          reload();
         }
       }
       setShowModal(false);
@@ -102,15 +104,13 @@ export function TenantsPage() {
           title: nextStatus === 'inactive' ? 'Tenant marked inactive' : 'Tenant reactivated',
           message: 'Historical records and past invoices remain preserved.',
         });
-        loadData();
+        reload();
       }
     } catch (error: any) {
       showToast({ type: 'error', title: 'Failed to update status', message: error.message });
     }
     setShowStatusConfirm(null);
   };
-
-  if (loading) return <PageSkeleton variant="tenants" />;
 
   return (
     <div className="space-y-6">
@@ -129,7 +129,7 @@ export function TenantsPage() {
         <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="form-group min-w-0">
             <label htmlFor="status" className="label">Status</label>
-            <select id="status" className="input" value={filters.status} onChange={(e: Event) => setFilters({ ...filters, status: (e.currentTarget as HTMLSelectElement).value })}>
+            <select id="status" className="input" value={statusFilter} onChange={(e: Event) => setStatusFilter((e.currentTarget as HTMLSelectElement).value)}>
               <option value="">All statuses</option>
               <option value="active">Active</option>
               <option value="inactive">Inactive</option>
@@ -138,91 +138,95 @@ export function TenantsPage() {
           </div>
           <div className="form-group min-w-0">
             <label htmlFor="search" className="label">Search</label>
-            <input id="search" type="text" className="input" placeholder="Name, phone or email" value={filters.search} onChange={(e: Event) => setFilters({ ...filters, search: (e.currentTarget as HTMLInputElement).value })} />
+            <input id="search" type="search" className="input" placeholder="Name, phone or email" value={searchInput} onInput={(e: Event) => setSearchInput((e.currentTarget as HTMLInputElement).value)} />
           </div>
         </div>
-        <div className="flex items-center justify-end pb-1.5 pl-1 text-[12px] text-ink-500 dark:text-ink-400">
-          {tenants.length} tenant{tenants.length === 1 ? '' : 's'}
+        <div className="flex items-center justify-end gap-2 pb-1.5 pl-1 text-[12px] text-ink-500 dark:text-ink-400">
+          {refreshing ? <InlineRefreshing /> : initialLoading ? 'Loading…' : `${tenants.length} tenant${tenants.length === 1 ? '' : 's'}`}
         </div>
       </div>
 
       {/* Tenants Table */}
       <div className="card hidden lg:block">
         <div className="table-container">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Phone</th>
-                <th>Email</th>
-                <th>ID reference</th>
-                <th>Status</th>
-                <th className="text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {tenants.map((tenant) => (
-                <InlineActionRow
-                  key={tenant.id}
-                  rowId={tenant.id}
-                  primaryAction={
-                    tenant.status === 'active' ? {
-                      label: 'Deactivate',
-                      icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>`,
-                      onClick: () => setShowStatusConfirm(tenant),
-                      className: 'border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300 dark:hover:bg-amber-500/20',
-                    } : {
-                      label: 'Activate',
-                      icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>`,
-                      onClick: () => setShowStatusConfirm(tenant),
-                      className: 'border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:bg-emerald-500/20',
-                    }
-                  }
-                  secondaryActions={[
-                    {
-                      label: 'View Profile',
-                      icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>`,
-                      onClick: () => window.location.href = `/tenants/${tenant.id}`,
-                    },
-                    {
-                      label: 'Edit',
-                      icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>`,
-                      onClick: () => openEditModal(tenant),
-                    },
-                    {
-                      label: 'View Invoices',
-                      icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>`,
-                      onClick: () => window.location.href = `/invoices?tenant=${tenant.id}`,
-                    },
-                    {
-                      label: 'Create Agreement',
-                      icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>`,
-                      onClick: () => window.location.href = `/agreements?tenant=${tenant.id}`,
-                    },
-                  ]}
-                >
-                  <td className="cell-primary">{tenant.name}</td>
-                  <td className="money whitespace-nowrap text-[12.5px]">{tenant.phone}</td>
-                  <td className="text-[12.5px] text-ink-500 dark:text-ink-400">{tenant.email || '—'}</td>
-                  <td className="cell-mono">{tenant.id_reference || '—'}</td>
-                  <td><span className={`badge ${getStatusBadge(tenant.status)}`}>{tenant.status}</span></td>
-                </InlineActionRow>
-              ))}
-              {tenants.length === 0 && (
+          {initialLoading || (refreshing && tenants.length === 0) ? (
+            <DataSectionLoading variant="table" columns={6} />
+          ) : (
+            <table className={`table transition-opacity ${refreshing ? 'opacity-60' : ''}`} aria-busy={refreshing || undefined}>
+              <thead>
                 <tr>
-                  <td colSpan={6} className="py-12">
-                    <EmptyState
-                      illustration={EmptyIllustrations.Tenants}
-                      title="No tenants found"
-                      description="Add your first tenant to start managing rental agreements."
-                      primaryAction={{ label: 'Add Tenant', onClick: () => setShowModal(true) }}
-                      secondaryAction={{ label: 'View Agreements', onClick: () => window.location.href = '/agreements' }}
-                    />
-                  </td>
+                  <th>Name</th>
+                  <th>Phone</th>
+                  <th>Email</th>
+                  <th>ID reference</th>
+                  <th>Status</th>
+                  <th className="text-right">Actions</th>
                 </tr>
-              )}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {tenants.map((tenant) => (
+                  <InlineActionRow
+                    key={tenant.id}
+                    rowId={tenant.id}
+                    primaryAction={
+                      tenant.status === 'active' ? {
+                        label: 'Deactivate',
+                        icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>`,
+                        onClick: () => setShowStatusConfirm(tenant),
+                        className: 'border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300 dark:hover:bg-amber-500/20',
+                      } : {
+                        label: 'Activate',
+                        icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>`,
+                        onClick: () => setShowStatusConfirm(tenant),
+                        className: 'border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:bg-emerald-500/20',
+                      }
+                    }
+                    secondaryActions={[
+                      {
+                        label: 'View Profile',
+                        icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>`,
+                        onClick: () => window.location.href = `/tenants/${tenant.id}`,
+                      },
+                      {
+                        label: 'Edit',
+                        icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>`,
+                        onClick: () => openEditModal(tenant),
+                      },
+                      {
+                        label: 'View Invoices',
+                        icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>`,
+                        onClick: () => window.location.href = `/invoices?tenant=${tenant.id}`,
+                      },
+                      {
+                        label: 'Create Agreement',
+                        icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>`,
+                        onClick: () => window.location.href = `/agreements?tenant=${tenant.id}`,
+                      },
+                    ]}
+                  >
+                    <td className="cell-primary">{tenant.name}</td>
+                    <td className="money whitespace-nowrap text-[12.5px]">{tenant.phone}</td>
+                    <td className="text-[12.5px] text-ink-500 dark:text-ink-400">{tenant.email || '—'}</td>
+                    <td className="cell-mono">{tenant.id_reference || '—'}</td>
+                    <td><span className={`badge ${getStatusBadge(tenant.status)}`}>{tenant.status}</span></td>
+                  </InlineActionRow>
+                ))}
+                {tenants.length === 0 && !initialLoading && !refreshing && (
+                  <tr>
+                    <td colSpan={6} className="py-12">
+                      <EmptyState
+                        illustration={EmptyIllustrations.Tenants}
+                        title="No tenants found"
+                        description="Add your first tenant to start managing rental agreements."
+                        primaryAction={{ label: 'Add Tenant', onClick: () => setShowModal(true) }}
+                        secondaryAction={{ label: 'View Agreements', onClick: () => window.location.href = '/agreements' }}
+                      />
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          )}
         </div>
       </div>
 
@@ -271,7 +275,9 @@ export function TenantsPage() {
             secondaryAction={{ label: 'View Agreements', onClick: () => window.location.href = '/agreements' }}
           />
         }
-        loading={loading}
+        loading={initialLoading}
+        refreshing={refreshing}
+        getKey={(tenant) => tenant.id}
       />
 
       {/* Tenant Modal */}

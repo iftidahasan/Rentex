@@ -173,7 +173,7 @@ export function CommandPalette({ isOpen, onClose, actions }: CommandPaletteProps
             className="h-12 flex-1 border-0 bg-transparent px-0 text-[14px] text-ink-900 shadow-none focus:outline-none focus:ring-0 dark:text-white"
             placeholder="Search actions, jump anywhere…"
             value={query}
-            onChange={(e) => {
+            onInput={(e) => {
               setQuery(e.currentTarget.value);
               setSelectedIndex(0);
             }}

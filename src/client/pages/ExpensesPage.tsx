@@ -2,10 +2,12 @@ import { useState, useEffect } from 'preact/hooks';
 import { expenseApi, propertyApi, unitApi } from '../utils/api';
 import { formatCurrency, formatDate, getCurrentDateInDhaka, takaInputToPaisa } from '../../shared/utils';
 import { showToast } from '../components/Toaster';
-import { PageSkeleton } from '../components/LoadingSpinner';
 import { Modal } from '../components/Modal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { MobileCardList } from '../components/MobileCardList';
+import { DataSectionLoading, InlineRefreshing } from '../components/InlineLoading';
+import { InlinePagination } from '../components/InlinePagination';
+import { useInlineQuery } from '../hooks/useInlineQuery';
 
 interface Expense {
   id: string;
@@ -39,13 +41,81 @@ interface UnitOption {
   building_name: string;
 }
 
+interface Pagination {
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
+
+const PAGE_SIZE = 20;
+const EMPTY_PAGINATION: Pagination = { page: 1, pageSize: PAGE_SIZE, total: 0, totalPages: 0 };
+
 export function ExpensesPage() {
-  const [expenses, setExpenses] = useState<Expense[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [properties, setProperties] = useState<Property[]>([]);
   const [units, setUnits] = useState<UnitOption[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [referenceLoading, setReferenceLoading] = useState(true);
+  const [page, setPage] = useState(1);
   const [filters, setFilters] = useState({ propertyId: '', categoryId: '', startDate: '', endDate: '' });
+
+  const expensesQuery = useInlineQuery(
+    async () => {
+      const res = await expenseApi.list({ ...filters, page, pageSize: PAGE_SIZE });
+      if (!res.success) {
+        return { expenses: [] as Expense[], pagination: { ...EMPTY_PAGINATION, page } };
+      }
+      return {
+        expenses: res.data.expenses as Expense[],
+        pagination: (res.data.pagination ?? { ...EMPTY_PAGINATION, page }) as Pagination,
+      };
+    },
+    [filters.propertyId, filters.categoryId, filters.startDate, filters.endDate, page],
+    {
+      initialData: { expenses: [] as Expense[], pagination: EMPTY_PAGINATION },
+      onError: (error: any) => {
+        showToast({ type: 'error', title: 'Failed to load expenses', message: error.message });
+      },
+    }
+  );
+  const { data: expenseList, initialLoading, refreshing, reload } = expensesQuery;
+  const expenses = expenseList.expenses;
+  const pagination = expenseList.pagination;
+
+  const updateFilters = (patch: Partial<typeof filters>) => {
+    setFilters((prev) => ({ ...prev, ...patch }));
+    setPage(1);
+  };
+
+  // If voiding the last row shortens the result set, fall back to the last
+  // valid page instead of showing an empty page.
+  useEffect(() => {
+    if (pagination.totalPages > 0 && page > pagination.totalPages) {
+      setPage(pagination.totalPages);
+    }
+  }, [page, pagination.totalPages]);
+
+  const loadReferenceData = async () => {
+    try {
+      const [categoriesRes, propertiesRes, unitsRes] = await Promise.all([
+        expenseApi.getCategories(),
+        propertyApi.list(),
+        unitApi.list(),
+      ]);
+      if (categoriesRes.success) setCategories(categoriesRes.data.categories);
+      if (propertiesRes.success) setProperties(propertiesRes.data.properties);
+      if (unitsRes.success) setUnits(unitsRes.data.units);
+    } catch (error: any) {
+      showToast({ type: 'error', title: 'Failed to load expense options', message: error.message });
+    } finally {
+      setReferenceLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadReferenceData();
+  }, []);
+
   const [showModal, setShowModal] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState<string | null>(null);
@@ -60,30 +130,6 @@ export function ExpensesPage() {
     description: '',
     receiptReference: '',
   });
-
-  const loadData = async () => {
-    try {
-      setLoading(true);
-      const [expensesRes, categoriesRes, propertiesRes, unitsRes] = await Promise.all([
-        expenseApi.list(filters),
-        expenseApi.getCategories(),
-        propertyApi.list(),
-        unitApi.list(),
-      ]);
-      if (expensesRes.success) setExpenses(expensesRes.data.expenses);
-      if (categoriesRes.success) setCategories(categoriesRes.data.categories);
-      if (propertiesRes.success) setProperties(propertiesRes.data.properties);
-      if (unitsRes.success) setUnits(unitsRes.data.units);
-    } catch (error: any) {
-      showToast({ type: 'error', title: 'Failed to load data', message: error.message });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadData();
-  }, [filters.propertyId, filters.categoryId, filters.startDate, filters.endDate]);
 
   const openCreateModal = () => {
     setEditingExpense(null);
@@ -129,13 +175,13 @@ export function ExpensesPage() {
         const res = await expenseApi.update(editingExpense.id, data);
         if (res.success) {
           showToast({ type: 'success', title: 'Expense updated' });
-          loadData();
+          reload();
         }
       } else {
         const res = await expenseApi.create(data);
         if (res.success) {
           showToast({ type: 'success', title: 'Expense recorded' });
-          loadData();
+          reload();
         }
       }
       setShowModal(false);
@@ -149,7 +195,7 @@ export function ExpensesPage() {
       const res = await expenseApi.update(expenseId, { status: 'voided' });
       if (res.success) {
         showToast({ type: 'success', title: 'Expense voided' });
-        loadData();
+        reload();
       }
     } catch (error: any) {
       showToast({ type: 'error', title: 'Failed to void', message: error.message });
@@ -163,7 +209,8 @@ export function ExpensesPage() {
       const res = await expenseApi.createCategory(categoryName.trim());
       if (res.success) {
         showToast({ type: 'success', title: 'Category created' });
-        loadData();
+        reload();
+        loadReferenceData();
         setCategoryName('');
         setShowCategoryModal(false);
       }
@@ -173,8 +220,6 @@ export function ExpensesPage() {
   };
 
   const propertyUnits = units.filter((u) => u.property_id === expenseForm.propertyId);
-
-  if (loading) return <PageSkeleton variant="expenses" />;
 
   return (
     <div className="space-y-6">
@@ -187,7 +232,7 @@ export function ExpensesPage() {
           <button onClick={() => setShowCategoryModal(true)} className="btn-secondary">
             <TagIcon /> Categories
           </button>
-          <button onClick={openCreateModal} className="btn-primary">
+          <button onClick={openCreateModal} className="btn-primary" disabled={referenceLoading}>
             <PlusIcon /> Record expense
           </button>
         </div>
@@ -198,90 +243,103 @@ export function ExpensesPage() {
         <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="form-group min-w-0">
             <label htmlFor="propertyId" className="label">Property</label>
-            <select id="propertyId" className="input" value={filters.propertyId} onChange={(e: Event) => setFilters({ ...filters, propertyId: (e.currentTarget as HTMLSelectElement).value })}>
+            <select id="propertyId" className="input" value={filters.propertyId} onChange={(e: Event) => updateFilters({ propertyId: (e.currentTarget as HTMLSelectElement).value })}>
               <option value="">All properties</option>
               {properties.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           </div>
           <div className="form-group min-w-0">
             <label htmlFor="categoryId" className="label">Category</label>
-            <select id="categoryId" className="input" value={filters.categoryId} onChange={(e: Event) => setFilters({ ...filters, categoryId: (e.currentTarget as HTMLSelectElement).value })}>
+            <select id="categoryId" className="input" value={filters.categoryId} onChange={(e: Event) => updateFilters({ categoryId: (e.currentTarget as HTMLSelectElement).value })}>
               <option value="">All categories</option>
               {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </div>
           <div className="form-group min-w-0">
             <label htmlFor="startDate" className="label">From</label>
-            <input id="startDate" type="date" className="input" value={filters.startDate} onChange={(e: Event) => setFilters({ ...filters, startDate: (e.currentTarget as HTMLInputElement).value })} />
+            <input id="startDate" type="date" className="input" value={filters.startDate} onChange={(e: Event) => updateFilters({ startDate: (e.currentTarget as HTMLInputElement).value })} />
           </div>
           <div className="form-group min-w-0">
             <label htmlFor="endDate" className="label">To</label>
-            <input id="endDate" type="date" className="input" value={filters.endDate} onChange={(e: Event) => setFilters({ ...filters, endDate: (e.currentTarget as HTMLInputElement).value })} />
+            <input id="endDate" type="date" className="input" value={filters.endDate} onChange={(e: Event) => updateFilters({ endDate: (e.currentTarget as HTMLInputElement).value })} />
           </div>
         </div>
-        <div className="flex items-center justify-end pb-1.5 pl-1 text-[12px] text-ink-500 dark:text-ink-400">
-          {expenses.length} expense{expenses.length === 1 ? '' : 's'}
+        <div className="flex items-center justify-end gap-2 pb-1.5 pl-1 text-[12px] text-ink-500 dark:text-ink-400">
+          {refreshing ? <InlineRefreshing /> : initialLoading ? 'Loading…' : `${pagination.total} expense${pagination.total === 1 ? '' : 's'}`}
         </div>
       </div>
 
       {/* Expenses Table */}
       <div className="card hidden lg:block">
         <div className="table-container">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Property</th>
-                <th>Unit</th>
-                <th>Category</th>
-                <th className="text-right">Amount</th>
-                <th>Description</th>
-                <th>Reference</th>
-                <th>Status</th>
-                <th className="text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {expenses.map((expense) => (
-                <tr key={expense.id}>
-                  <td className="whitespace-nowrap text-[12.5px] text-ink-500 dark:text-ink-400">{formatDate(expense.expense_date)}</td>
-                  <td className="cell-primary">{expense.property_name}</td>
-                  <td className="text-[12.5px]">{expense.unit_number || '—'}</td>
-                  <td><span className="badge badge-info">{expense.category_name}</span></td>
-                  <td className="money whitespace-nowrap text-right">{formatCurrency(expense.amount_paisa)}</td>
-                  <td className="max-w-xs truncate text-[12.5px] text-ink-500 dark:text-ink-400">{expense.description}</td>
-                  <td className="cell-mono">{expense.receipt_reference || '—'}</td>
-                  <td><span className={`badge ${expense.status === 'recorded' ? 'badge-success' : 'badge-danger'}`}>{expense.status}</span></td>
-                  <td>
-                    <div className="flex items-center justify-end gap-1">
-                      <button onClick={() => openEditModal(expense)} className="btn-icon h-8 w-8" aria-label="Edit expense" title="Edit expense">
-                        <EditIcon />
-                      </button>
-                      {expense.status === 'recorded' && (
-                        <button onClick={() => setShowDeleteConfirm(expense.id)} className="btn-icon h-8 w-8 text-red-600 hover:border-red-200 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:border-red-500/30 dark:hover:bg-red-500/10" aria-label="Void expense" title="Void expense">
-                          <BanIcon />
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {expenses.length === 0 && (
+          {initialLoading || (refreshing && expenses.length === 0) ? (
+            <DataSectionLoading variant="table" columns={9} />
+          ) : (
+            <table className={`table transition-opacity ${refreshing ? 'opacity-60' : ''}`} aria-busy={refreshing || undefined}>
+              <thead>
                 <tr>
-                  <td colSpan={9} className="py-12">
-                    <div className="empty-state">
-                      <div className="empty-state-icon">
-                        <ReceiptIcon />
-                      </div>
-                      <p className="empty-state-title">No expenses recorded</p>
-                      <p className="empty-state-description">Log maintenance, utilities and other property costs to track net income.</p>
-                    </div>
-                  </td>
+                  <th>Date</th>
+                  <th>Property</th>
+                  <th>Unit</th>
+                  <th>Category</th>
+                  <th className="text-right">Amount</th>
+                  <th>Description</th>
+                  <th>Reference</th>
+                  <th>Status</th>
+                  <th className="text-right">Actions</th>
                 </tr>
-              )}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {expenses.map((expense) => (
+                  <tr key={expense.id}>
+                    <td className="whitespace-nowrap text-[12.5px] text-ink-500 dark:text-ink-400">{formatDate(expense.expense_date)}</td>
+                    <td className="cell-primary">{expense.property_name}</td>
+                    <td className="text-[12.5px]">{expense.unit_number || '—'}</td>
+                    <td><span className="badge badge-info">{expense.category_name}</span></td>
+                    <td className="money whitespace-nowrap text-right">{formatCurrency(expense.amount_paisa)}</td>
+                    <td className="max-w-xs truncate text-[12.5px] text-ink-500 dark:text-ink-400">{expense.description}</td>
+                    <td className="cell-mono">{expense.receipt_reference || '—'}</td>
+                    <td><span className={`badge ${expense.status === 'recorded' ? 'badge-success' : 'badge-danger'}`}>{expense.status}</span></td>
+                    <td>
+                      <div className="flex items-center justify-end gap-1">
+                        <button onClick={() => openEditModal(expense)} className="btn-icon h-8 w-8" aria-label="Edit expense" title="Edit expense">
+                          <EditIcon />
+                        </button>
+                        {expense.status === 'recorded' && (
+                          <button onClick={() => setShowDeleteConfirm(expense.id)} className="btn-icon h-8 w-8 text-red-600 hover:border-red-200 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:border-red-500/30 dark:hover:bg-red-500/10" aria-label="Void expense" title="Void expense">
+                            <BanIcon />
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+                {expenses.length === 0 && !initialLoading && !refreshing && (
+                  <tr>
+                    <td colSpan={9} className="py-12">
+                      <div className="empty-state">
+                        <div className="empty-state-icon">
+                          <ReceiptIcon />
+                        </div>
+                        <p className="empty-state-title">No expenses recorded</p>
+                        <p className="empty-state-description">Log maintenance, utilities and other property costs to track net income.</p>
+                      </div>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          )}
         </div>
+        <InlinePagination
+          page={pagination.page}
+          pageSize={pagination.pageSize}
+          total={pagination.total}
+          totalPages={pagination.totalPages}
+          onPageChange={setPage}
+          busy={refreshing}
+          itemLabel="expenses"
+        />
       </div>
 
       {/* Mobile Expense Cards */}
@@ -329,6 +387,20 @@ export function ExpensesPage() {
             <p className="empty-state-description">Log maintenance, utilities and other property costs to track net income.</p>
           </div>
         }
+        loading={initialLoading}
+        refreshing={refreshing}
+        getKey={(expense) => expense.id}
+      />
+
+      <InlinePagination
+        page={pagination.page}
+        pageSize={pagination.pageSize}
+        total={pagination.total}
+        totalPages={pagination.totalPages}
+        onPageChange={setPage}
+        busy={refreshing}
+        itemLabel="expenses"
+        className="card lg:hidden"
       />
 
       {/* Expense Modal */}

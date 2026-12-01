@@ -1,16 +1,18 @@
-import { useState, useEffect, useMemo } from 'preact/hooks';
-import { reportApi } from '../utils/api';
+import { useState, useEffect, useMemo, useRef } from 'preact/hooks';
+import { reportApi, invoiceApi, paymentApi } from '../utils/api';
 import {
   formatCurrency,
   formatCompactCurrency,
   formatDate,
+  generateId,
   getCurrentDateInDhaka,
   getDhakaDaysAgo,
 } from '../../shared/utils';
 import { showToast } from '../components/Toaster';
 import { PageSkeleton } from '../components/LoadingSpinner';
-import { Modal } from '../components/Modal';
+import { Modal, FormField, FormGrid, FormSection, FormActions, Input, Select } from '../components/Modal';
 import { TenantOnboardingWizard } from '../components/TenantOnboardingWizard';
+import { DataSectionLoading, KpiCardsSkeleton, StatStripSkeleton, ChartPanelSkeleton, InlineRefreshing } from '../components/InlineLoading';
 
 interface KPIs {
   totalProperties: number;
@@ -70,6 +72,19 @@ interface Unit {
   end_date: string | null;
   rent_due_day: number | null;
   has_overdue: number;
+}
+
+interface PaymentInvoice {
+  id: string;
+  tenant_id: string;
+  billing_period_start: string;
+  billing_period_end: string;
+  due_date: string;
+  total_paisa: number;
+  outstanding_paisa: number;
+  tenant_name: string;
+  unit_number: string;
+  status: string;
 }
 
 interface FilterOption {
@@ -165,7 +180,7 @@ function statusTone(status: string) {
 
 export function DashboardPage() {
   const [data, setData] = useState<CombinedDashboardResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [dataLoading, setDataLoading] = useState(true);
   const [dateRange, setDateRange] = useState({
     startDate: getDhakaDaysAgo(30),
     endDate: getCurrentDateInDhaka(),
@@ -177,8 +192,10 @@ export function DashboardPage() {
   });
   const [selectedUnit, setSelectedUnit] = useState<Unit | null>(null);
   const [showUnitDrawer, setShowUnitDrawer] = useState(false);
+  const [paymentUnit, setPaymentUnit] = useState<Unit | null>(null);
   const [showOnboardingWizard, setShowOnboardingWizard] = useState(false);
   const [onboardingUnitId, setOnboardingUnitId] = useState<string | null>(null);
+  const dashboardRequestId = useRef(0);
 
   const handleOnboardingSuccess = (result: { tenantId: string; agreementId: string; unitId: string }) => {
     showToast({ type: 'success', title: 'Tenant onboarded successfully' });
@@ -191,13 +208,15 @@ export function DashboardPage() {
   };
 
   const loadData = async () => {
+    const requestId = ++dashboardRequestId.current;
     try {
-      setLoading(true);
+      setDataLoading(true);
       const response = await reportApi.getCombinedDashboard({
         ...filters,
         startDate: dateRange.startDate,
         endDate: dateRange.endDate,
       });
+      if (requestId !== dashboardRequestId.current) return;
       if (response.success && response.data) {
         setData(response.data);
         // Sync applied filters
@@ -209,9 +228,11 @@ export function DashboardPage() {
         }));
       }
     } catch (error: any) {
-      showToast({ type: 'error', title: 'Failed to load dashboard', message: error.message });
+      if (requestId === dashboardRequestId.current) {
+        showToast({ type: 'error', title: 'Failed to load dashboard', message: error.message });
+      }
     } finally {
-      setLoading(false);
+      if (requestId === dashboardRequestId.current) setDataLoading(false);
     }
   };
 
@@ -278,7 +299,7 @@ export function DashboardPage() {
     ...(data?.monthlyTrend.map(m => Math.max(m.billed, m.collected, m.expenses)) ?? [1])
   );
 
-  if (loading) {
+  if (dataLoading && !data) {
     return <PageSkeleton variant="dashboard" />;
   }
 
@@ -287,7 +308,7 @@ export function DashboardPage() {
   const collectionRate = kpis?.collectionRate ?? 0;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" aria-busy={dataLoading || undefined}>
       {/* Page Header */}
       <div className="page-header">
         <div>
@@ -321,6 +342,8 @@ export function DashboardPage() {
             />
           </div>
 
+          {dataLoading && <InlineRefreshing label="Updating dashboard…" />}
+
           {hasActiveFilters && (
             <button
               type="button"
@@ -334,43 +357,50 @@ export function DashboardPage() {
       </div>
 
       {/* Primary KPIs - 5 cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <StatCard
-          label="Properties"
-          value={kpis?.totalProperties ?? 0}
-          icon={BuildingIcon}
-          color="bg-blue-500"
-        />
-        <StatCard
-          label="Buildings"
-          value={kpis?.totalBuildings ?? 0}
-          icon={BuildingIcon}
-          color="bg-indigo-500"
-        />
-        <StatCard
-          label="Total Units"
-          value={kpis?.totalUnits ?? 0}
-          icon={GridIcon}
-          color="bg-brand-600"
-        />
-        <StatCard
-          label="Occupied"
-          value={kpis?.occupiedUnits ?? 0}
-          icon={OccupiedIcon}
-          color="bg-emerald-500"
-          trend={`${occupancyRate.toFixed(1)}% occupancy`}
-        />
-        <StatCard
-          label="Vacant"
-          value={kpis?.vacantUnits ?? 0}
-          icon={VacantIcon}
-          color="bg-amber-500"
-          trend={kpis?.maintenanceUnits ? `${kpis.maintenanceUnits} maintenance` : undefined}
-        />
-      </div>
+      {dataLoading && !data ? (
+        <KpiCardsSkeleton count={5} />
+      ) : (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+          <StatCard
+            label="Properties"
+            value={kpis?.totalProperties ?? 0}
+            icon={BuildingIcon}
+            color="bg-blue-500"
+          />
+          <StatCard
+            label="Buildings"
+            value={kpis?.totalBuildings ?? 0}
+            icon={BuildingIcon}
+            color="bg-indigo-500"
+          />
+          <StatCard
+            label="Total Units"
+            value={kpis?.totalUnits ?? 0}
+            icon={GridIcon}
+            color="bg-brand-600"
+          />
+          <StatCard
+            label="Occupied"
+            value={kpis?.occupiedUnits ?? 0}
+            icon={OccupiedIcon}
+            color="bg-emerald-500"
+            trend={`${occupancyRate.toFixed(1)}% occupancy`}
+          />
+          <StatCard
+            label="Vacant"
+            value={kpis?.vacantUnits ?? 0}
+            icon={VacantIcon}
+            color="bg-amber-500"
+            trend={kpis?.maintenanceUnits ? `${kpis.maintenanceUnits} maintenance` : undefined}
+          />
+        </div>
+      )}
 
       {/* Secondary Metrics Strip */}
-      <div className="grid grid-cols-2 divide-y divide-ink-200 overflow-hidden rounded-xl border border-ink-200/90 bg-white shadow-card dark:divide-ink-800 dark:border-ink-800 dark:bg-ink-900 sm:grid-cols-4 sm:divide-y-0 sm:divide-x">
+      {dataLoading && !data ? (
+        <StatStripSkeleton count={4} />
+      ) : (
+        <div className="grid grid-cols-2 divide-y divide-ink-200 overflow-hidden rounded-xl border border-ink-200/90 bg-white shadow-card dark:divide-ink-800 dark:border-ink-800 dark:bg-ink-900 sm:grid-cols-4 sm:divide-y-0 sm:divide-x">
         <div className="px-4 py-3.5">
           <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-ink-400 dark:text-ink-500">Rent billed</p>
           <p className="mt-1 truncate text-[15px] font-semibold tabular-nums text-ink-900 dark:text-white">{formatCurrency(kpis?.rentBilled ?? 0)}</p>
@@ -392,73 +422,77 @@ export function DashboardPage() {
           <p className="mt-0.5 truncate text-[11.5px] text-ink-400 dark:text-ink-500">Collected minus expenses</p>
         </div>
       </div>
+      )}
 
       {/* Charts Row: Billed vs Collected + Occupancy Donut */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-        <div className="card lg:col-span-2">
-          <div className="card-header">
-            <div>
-              <h2 className="card-title">Billed vs collected</h2>
-              <p className="card-subtitle">Invoice billing and posted payments by month</p>
-            </div>
-            <div className="flex items-center gap-4">
-              <span className="inline-flex items-center gap-1.5 text-[11.5px] text-ink-500 dark:text-ink-400">
-                <span className="h-2 w-2 rounded-sm bg-ink-300 dark:bg-ink-600" /> Billed
-              </span>
-              <span className="inline-flex items-center gap-1.5 text-[11.5px] text-ink-500 dark:text-ink-400">
-                <span className="h-2 w-2 rounded-sm bg-brand-600 dark:bg-brand-500" /> Collected
-              </span>
-            </div>
-          </div>
-          <div className="card-body pt-5">
-            {data?.monthlyTrend.length === 0 ? (
-              <p className="py-16 text-center text-[13px] text-ink-500 dark:text-ink-400">No billing history yet.</p>
-            ) : (
-              <div className="relative h-[196px] pl-11">
-                {/* Y axis */}
-                <div className="absolute inset-y-0 left-0 flex w-10 flex-col justify-between pb-0.5 text-right text-[10px] tabular-nums text-ink-400 dark:text-ink-500">
-                  {[1, 0.75, 0.5, 0.25, 0].map((ratio) => (
-                    <span key={ratio} className="-translate-y-1.5">{formatCompactCurrency(maxTrendValue * ratio)}</span>
-                  ))}
-                </div>
-                {/* Grid */}
-                <div className="absolute inset-y-0 left-11 right-0 flex flex-col justify-between" aria-hidden="true">
-                  {[0, 1, 2, 3, 4].map((i) => (
-                    <div key={i} className="h-px w-full bg-ink-100 dark:bg-ink-800" />
-                  ))}
-                </div>
-                {/* Bars */}
-                <div className="relative flex h-full items-end gap-1 sm:gap-2">
-                  {data?.monthlyTrend.map((m) => {
-                    const billedPct = Math.max(2, Math.round((m.billed / maxTrendValue) * 100));
-                    const collectedPct = Math.max(2, Math.round((m.collected / maxTrendValue) * 100));
-                    return (
-                      <div key={m.month} className="group flex h-full min-w-0 flex-1 flex-col items-center justify-end">
-                        <div className="flex h-full w-full items-end justify-center gap-[3px]">
-                          <div
-                            className="w-[7px] rounded-t-[3px] bg-ink-300 transition-colors group-hover:bg-ink-400 dark:bg-ink-600 dark:group-hover:bg-ink-500 sm:w-2.5"
-                            style={{ height: `${billedPct}%` }}
-                            title={`${m.label} billed: ${formatCompactCurrency(m.billed)}`}
-                          />
-                          <div
-                            className="w-[7px] rounded-t-[3px] bg-brand-600 transition-colors group-hover:bg-brand-700 dark:bg-brand-500 dark:group-hover:bg-brand-400 sm:w-2.5"
-                            style={{ height: `${collectedPct}%` }}
-                            title={`${m.label} collected: ${formatCompactCurrency(m.collected)}`}
-                          />
-                        </div>
-                        <span className="mt-2 w-full truncate text-center text-[10.5px] text-ink-400 dark:text-ink-500">
-                          {m.label}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
+      {dataLoading && !data ? (
+        <ChartPanelSkeleton />
+      ) : (
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+          <div className="card lg:col-span-2">
+            <div className="card-header">
+              <div>
+                <h2 className="card-title">Billed vs collected</h2>
+                <p className="card-subtitle">Invoice billing and posted payments by month</p>
               </div>
-            )}
+              <div className="flex items-center gap-4">
+                <span className="inline-flex items-center gap-1.5 text-[11.5px] text-ink-500 dark:text-ink-400">
+                  <span className="h-2 w-2 rounded-sm bg-ink-300 dark:bg-ink-600" /> Billed
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-[11.5px] text-ink-500 dark:text-ink-400">
+                  <span className="h-2 w-2 rounded-sm bg-brand-600 dark:bg-brand-500" /> Collected
+                </span>
+              </div>
+            </div>
+            <div className="card-body pt-5">
+              {data?.monthlyTrend.length === 0 ? (
+                <p className="py-16 text-center text-[13px] text-ink-500 dark:text-ink-400">No billing history yet.</p>
+              ) : (
+                <div className="relative h-[196px] pl-11">
+                  {/* Y axis */}
+                  <div className="absolute inset-y-0 left-0 flex w-10 flex-col justify-between pb-0.5 text-right text-[10px] tabular-nums text-ink-400 dark:text-ink-500">
+                    {[1, 0.75, 0.5, 0.25, 0].map((ratio) => (
+                      <span key={ratio} className="-translate-y-1.5">{formatCompactCurrency(maxTrendValue * ratio)}</span>
+                    ))}
+                  </div>
+                  {/* Grid */}
+                  <div className="absolute inset-y-0 left-11 right-0 flex flex-col justify-between" aria-hidden="true">
+                    {[0, 1, 2, 3, 4].map((i) => (
+                      <div key={i} className="h-px w-full bg-ink-100 dark:bg-ink-800" />
+                    ))}
+                  </div>
+                  {/* Bars */}
+                  <div className="relative flex h-full items-end gap-1 sm:gap-2">
+                    {data?.monthlyTrend.map((m) => {
+                      const billedPct = Math.max(2, Math.round((m.billed / maxTrendValue) * 100));
+                      const collectedPct = Math.max(2, Math.round((m.collected / maxTrendValue) * 100));
+                      return (
+                        <div key={m.month} className="group flex h-full min-w-0 flex-1 flex-col items-center justify-end">
+                          <div className="flex h-full w-full items-end justify-center gap-[3px]">
+                            <div
+                              className="w-[7px] rounded-t-[3px] bg-ink-300 transition-colors group-hover:bg-ink-400 dark:bg-ink-600 dark:group-hover:bg-ink-500 sm:w-2.5"
+                              style={{ height: `${billedPct}%` }}
+                              title={`${m.label} billed: ${formatCompactCurrency(m.billed)}`}
+                            />
+                            <div
+                              className="w-[7px] rounded-t-[3px] bg-brand-600 transition-colors group-hover:bg-brand-700 dark:bg-brand-500 dark:group-hover:bg-brand-400 sm:w-2.5"
+                              style={{ height: `${collectedPct}%` }}
+                              title={`${m.label} collected: ${formatCompactCurrency(m.collected)}`}
+                            />
+                          </div>
+                          <span className="mt-2 w-full truncate text-center text-[10.5px] text-ink-400 dark:text-ink-500">
+                            {m.label}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
 
-        <div className="card">
+          <div className="card">
           <div className="card-header">
             <div>
               <h2 className="card-title">Occupancy</h2>
@@ -535,6 +569,7 @@ export function DashboardPage() {
           </div>
         </div>
       </div>
+      )}
 
       {/* Property/Building Selector Toolbar */}
       <div className="toolbar">
@@ -586,32 +621,40 @@ export function DashboardPage() {
             </div>
           </div>
         </div>
-        <div className="flex items-center justify-end pb-1.5 pl-1 text-[12px] text-ink-500 dark:text-ink-400">
+        <div className="flex items-center justify-end gap-2 pb-1.5 pl-1 text-[12px] text-ink-500 dark:text-ink-400">
+          {dataLoading && <InlineRefreshing />}
           {data?.units.length ?? 0} unit{data?.units.length === 1 ? '' : 's'}
         </div>
       </div>
 
       {/* Floor-wise Unit Grid */}
-      <div className="card">
-        <div className="card-header flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <h2 className="card-title">Units <span className="ml-1 text-ink-400">({data?.units.length ?? 0})</span></h2>
-          <div className="flex items-center gap-3 text-[11.5px] text-ink-500 dark:text-ink-400 flex-wrap">
-            <LegendItem color="bg-emerald-500" label="Available" />
-            <LegendItem color="bg-brand-600" label="Occupied" />
-            <LegendItem color="bg-amber-500" label="Maintenance" />
-            <LegendItem color="bg-red-500" label="Overdue" />
+      {dataLoading && !data ? (
+        <div className="card" aria-busy="true">
+          <div className="p-4">
+            <DataSectionLoading variant="cards" rows={8} />
           </div>
         </div>
-        {data?.units.length === 0 ? (
-          <div className="p-12 text-center">
-            <p className="text-[13px] font-medium text-ink-700 dark:text-ink-200">No units found</p>
-            <p className="mt-1 text-[12px] text-ink-500 dark:text-ink-400">
-              {hasActiveFilters ? 'Try adjusting your filters to see more units.' : 'No rental units have been added yet.'}
-            </p>
+      ) : (
+        <div className="card">
+          <div className="card-header flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <h2 className="card-title">Units <span className="ml-1 text-ink-400">({data?.units.length ?? 0})</span></h2>
+            <div className="flex items-center gap-3 text-[11.5px] text-ink-500 dark:text-ink-400 flex-wrap">
+              <LegendItem color="bg-emerald-500" label="Available" />
+              <LegendItem color="bg-brand-600" label="Occupied" />
+              <LegendItem color="bg-amber-500" label="Maintenance" />
+              <LegendItem color="bg-red-500" label="Overdue" />
+            </div>
           </div>
-        ) : (
-          <div className="p-4">
-            <div className="space-y-5">
+          {data?.units.length === 0 ? (
+            <div className="p-12 text-center">
+              <p className="text-[13px] font-medium text-ink-700 dark:text-ink-200">No units found</p>
+              <p className="mt-1 text-[12px] text-ink-500 dark:text-ink-400">
+                {hasActiveFilters ? 'Try adjusting your filters to see more units.' : 'No rental units have been added yet.'}
+              </p>
+            </div>
+          ) : (
+            <div className="p-4">
+              <div className="space-y-5">
               {Array.from(unitsByFloor.entries()).map(([floorKey, floorUnits]) => {
                 const [, floorLabel, buildingName] = floorKey.split('|');
                 const occupiedCount = floorUnits.filter(u => u.occupancy_status === 'occupied').length;
@@ -658,33 +701,37 @@ export function DashboardPage() {
           </div>
         )}
       </div>
+      )}
 
       {/* Occupancy by Property Table + Alerts */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-        <div className="card lg:col-span-2">
-          <div className="card-header">
-            <div>
-              <h2 className="card-title">Occupancy by property</h2>
-              <p className="card-subtitle">Unit counts and active rent per property</p>
+      {dataLoading && !data ? (
+        <DataSectionLoading variant="table" columns={7} rows={6} />
+      ) : (
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+          <div className="card lg:col-span-2">
+            <div className="card-header">
+              <div>
+                <h2 className="card-title">Occupancy by property</h2>
+                <p className="card-subtitle">Unit counts and active rent per property</p>
+              </div>
+              <a href="/reports" className="btn-link">Full report</a>
             </div>
-            <a href="/reports" className="btn-link">Full report</a>
-          </div>
-          <div className="card-body p-0">
-            <div className="table-container">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Property</th>
-                    <th className="text-right">Total</th>
-                    <th className="text-right">Occupied</th>
-                    <th className="text-right">Vacant</th>
-                    <th className="text-right">Maintenance</th>
-                    <th className="text-right">Occupancy</th>
-                    <th className="text-right">Active rent/mo</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data?.propertyBreakdown.map(prop => {
+            <div className="card-body p-0">
+              <div className="table-container">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Property</th>
+                      <th className="text-right">Total</th>
+                      <th className="text-right">Occupied</th>
+                      <th className="text-right">Vacant</th>
+                      <th className="text-right">Maintenance</th>
+                      <th className="text-right">Occupancy</th>
+                      <th className="text-right">Active rent/mo</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data?.propertyBreakdown.map(prop => {
                     const total = prop.total_units;
                     const occupied = prop.occupied_units;
                     const vacant = prop.vacant_units;
@@ -820,6 +867,7 @@ export function DashboardPage() {
           </div>
         </div>
       </div>
+      )}
 
       {/* Quick Actions */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -835,6 +883,15 @@ export function DashboardPage() {
         onClose={() => setShowUnitDrawer(false)}
         unit={selectedUnit}
         onOnboardTenant={openOnboardingWizard}
+        onRecordPayment={(unit) => setPaymentUnit(unit)}
+      />
+
+      {/* Record Payment Modal (sibling of the drawer so it stacks above it) */}
+      <RecordPaymentModal
+        key={paymentUnit?.id ?? 'closed'}
+        unit={paymentUnit}
+        onClose={() => setPaymentUnit(null)}
+        onRecorded={() => { loadData(); }}
       />
 
       {/* Tenant Onboarding Wizard */}
@@ -945,11 +1002,13 @@ function UnitDrawer({
   onClose,
   unit,
   onOnboardTenant,
+  onRecordPayment,
 }: {
   isOpen: boolean;
   onClose: () => void;
   unit: Unit | null;
   onOnboardTenant?: (unitId: string) => void;
+  onRecordPayment?: (unit: Unit) => void;
 }) {
   if (!unit) return null;
 
@@ -1122,7 +1181,7 @@ function UnitDrawer({
                 <button
                   type="button"
                   className="btn-primary text-sm"
-                  onClick={() => { window.location.href = `/payments?unit=${unit.id}`; onClose(); }}
+                  onClick={() => onRecordPayment?.(unit)}
                 >
                   <WalletIcon /> Record Payment
                 </button>
@@ -1187,6 +1246,290 @@ function UnitDrawer({
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+function RecordPaymentModal({
+  unit,
+  onClose,
+  onRecorded,
+}: {
+  unit: Unit | null;
+  onClose: () => void;
+  onRecorded?: () => void;
+}) {
+  const [invoices, setInvoices] = useState<PaymentInvoice[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [idempotencyKey, setIdempotencyKey] = useState('');
+  const [form, setForm] = useState({
+    invoiceId: '',
+    amountTaka: '',
+    paymentMethod: 'cash',
+    transactionReference: '',
+    paidAt: getCurrentDateInDhaka(),
+  });
+
+  useEffect(() => {
+    const tenantId = unit?.tenant_id;
+    if (!unit || !tenantId) {
+      setInvoices([]);
+      setLoading(false);
+      setLoadError(null);
+      return;
+    }
+
+    let cancelled = false;
+    setIdempotencyKey(generateId());
+    setInvoices([]);
+    setLoading(true);
+    setLoadError(null);
+    setFormError(null);
+    setForm({
+      invoiceId: '',
+      amountTaka: '',
+      paymentMethod: 'cash',
+      transactionReference: '',
+      paidAt: getCurrentDateInDhaka(),
+    });
+
+    (async () => {
+      try {
+        const res = await invoiceApi.list({
+          tenantId,
+          status: 'issued,partial,overdue',
+          pageSize: 100,
+        });
+        if (cancelled) return;
+
+        const unpaid = ((res.data?.invoices ?? []) as PaymentInvoice[])
+          .filter((invoice) => invoice.outstanding_paisa > 0);
+        setInvoices(unpaid);
+
+        const first = unpaid[0];
+        if (first) {
+          setForm((prev) => ({
+            ...prev,
+            invoiceId: first.id,
+            amountTaka: String(first.outstanding_paisa / 100),
+          }));
+        }
+      } catch (error: any) {
+        if (!cancelled) {
+          setLoadError(error?.message || 'Failed to load unpaid invoices.');
+          showToast({ type: 'error', title: 'Failed to load invoices', message: error?.message });
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [unit?.id]);
+
+  useEffect(() => {
+    if (!unit) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [unit, onClose]);
+
+  if (!unit) return null;
+
+  const selectedInvoice = invoices.find((invoice) => invoice.id === form.invoiceId) ?? null;
+  const tenantLabel = `${unit.tenant_name ?? ''}${unit.tenant_phone ? ` · ${unit.tenant_phone}` : ''}`;
+
+  const handleInvoiceChange = (invoiceId: string) => {
+    const selected = invoices.find((invoice) => invoice.id === invoiceId);
+    setForm((prev) => ({
+      ...prev,
+      invoiceId,
+      amountTaka: selected ? String(selected.outstanding_paisa / 100) : '',
+    }));
+    setFormError(null);
+  };
+
+  const handleSubmit = async (event: Event) => {
+    event.preventDefault();
+    if (!unit.tenant_id) {
+      setFormError('This unit has no active tenant.');
+      return;
+    }
+    if (!selectedInvoice) {
+      setFormError('Select an unpaid invoice.');
+      return;
+    }
+
+    const amountPaisa = Math.round((Number.parseFloat(form.amountTaka) || 0) * 100);
+    if (!Number.isFinite(amountPaisa) || amountPaisa <= 0) {
+      setFormError('Enter an amount greater than zero.');
+      return;
+    }
+    if (amountPaisa > selectedInvoice.outstanding_paisa) {
+      setFormError(`Amount cannot exceed the outstanding balance of ${formatCurrency(selectedInvoice.outstanding_paisa)}.`);
+      return;
+    }
+    if (!form.paidAt) {
+      setFormError('Select a payment date.');
+      return;
+    }
+    if (!idempotencyKey) {
+      setFormError('Payment form is not ready yet. Please try again.');
+      return;
+    }
+
+    setFormError(null);
+    try {
+      setSubmitting(true);
+      const res = await paymentApi.create({
+        tenantId: unit.tenant_id,
+        invoiceId: selectedInvoice.id,
+        amountPaisa,
+        paymentMethod: form.paymentMethod,
+        transactionReference: form.transactionReference.trim() || undefined,
+        paidAt: form.paidAt,
+        idempotencyKey,
+      });
+      if (res.success) {
+        showToast({
+          type: 'success',
+          title: res.data?.deduplicated ? 'Payment already recorded' : 'Payment recorded',
+          message: res.data?.invoiceStatus ? `Invoice is now ${res.data.invoiceStatus}` : undefined,
+        });
+        onClose();
+        onRecorded?.();
+      } else {
+        setFormError('Payment could not be recorded. Please try again.');
+        showToast({ type: 'error', title: 'Failed to record payment' });
+      }
+    } catch (error: any) {
+      setFormError(error?.message || 'Failed to record payment.');
+      showToast({ type: 'error', title: 'Failed to record payment', message: error?.message });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div>
+      <Modal isOpen onClose={onClose} title="Record Payment" size="lg">
+        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        <FormSection title="Payment Details">
+          <FormGrid columns={2}>
+            <FormField label="Tenant">
+              <Input
+                id="recordPaymentTenant"
+                type="text"
+                value={tenantLabel}
+                readOnly
+                tabIndex={-1}
+              />
+            </FormField>
+            <FormField label="Unpaid Invoice" required>
+              {loading ? (
+                <p className="form-hint" role="status">Loading unpaid invoices…</p>
+              ) : loadError ? (
+                <p className="form-error" role="alert">{loadError}</p>
+              ) : invoices.length === 0 ? (
+                <p className="form-hint">No outstanding invoices for this tenant/unit.</p>
+              ) : (
+                <Select
+                  id="recordPaymentInvoice"
+                  value={form.invoiceId}
+                  onChange={(e: Event) => handleInvoiceChange((e.currentTarget as HTMLSelectElement).value)}
+                  required
+                >
+                  {invoices.map((invoice) => (
+                    <option key={invoice.id} value={invoice.id}>
+                      Unit {invoice.unit_number} · {formatDate(invoice.billing_period_start)} → {formatDate(invoice.billing_period_end)} · Outstanding {formatCurrency(invoice.outstanding_paisa)}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </FormField>
+          </FormGrid>
+
+          {!loading && !loadError && invoices.length > 0 && (
+            <>
+              <FormGrid columns={2}>
+                <FormField label="Amount (৳)" required hint="Enter amount in Taka">
+                  <Input
+                    id="recordPaymentAmount"
+                    type="number"
+                    value={form.amountTaka}
+                    onChange={(e: Event) => {
+                      setForm((prev) => ({ ...prev, amountTaka: (e.currentTarget as HTMLInputElement).value }));
+                      setFormError(null);
+                    }}
+                    placeholder="10000"
+                    required
+                    min="1"
+                    step="1"
+                  />
+                </FormField>
+                <FormField label="Payment Method" required>
+                  <Select
+                    id="recordPaymentMethod"
+                    value={form.paymentMethod}
+                    onChange={(e: Event) => setForm((prev) => ({ ...prev, paymentMethod: (e.currentTarget as HTMLSelectElement).value }))}
+                    required
+                  >
+                    <option value="cash">Cash</option>
+                    <option value="bank">Bank Transfer</option>
+                    <option value="bkash">bKash</option>
+                    <option value="nagad">Nagad</option>
+                    <option value="other">Other</option>
+                  </Select>
+                </FormField>
+              </FormGrid>
+              <FormGrid columns={2}>
+                <FormField label="Transaction Reference" hint="Optional reference number">
+                  <Input
+                    id="recordPaymentReference"
+                    type="text"
+                    value={form.transactionReference}
+                    onChange={(e: Event) => setForm((prev) => ({ ...prev, transactionReference: (e.currentTarget as HTMLInputElement).value }))}
+                    placeholder="TXN123456"
+                  />
+                </FormField>
+                <FormField label="Payment Date" required>
+                  <Input
+                    id="recordPaymentDate"
+                    type="date"
+                    value={form.paidAt}
+                    onChange={(e: Event) => {
+                      setForm((prev) => ({ ...prev, paidAt: (e.currentTarget as HTMLInputElement).value }));
+                      setFormError(null);
+                    }}
+                    required
+                  />
+                </FormField>
+              </FormGrid>
+            </>
+          )}
+        </FormSection>
+
+        {formError && <p className="form-error" role="alert">{formError}</p>}
+
+        <FormActions>
+          <button type="button" onClick={onClose} className="btn-secondary" disabled={submitting}>Cancel</button>
+          <button
+            type="submit"
+            className="btn-primary"
+            disabled={submitting || loading || !!loadError || !selectedInvoice}
+          >
+            {submitting ? 'Recording...' : 'Record Payment'}
+          </button>
+        </FormActions>
+      </form>
+      </Modal>
     </div>
   );
 }

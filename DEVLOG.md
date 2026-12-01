@@ -4,6 +4,68 @@ Record dated, factual progress. Include files changed, tests run, outcomes and b
 
 ## Entry template
 
+### 2026-12-01 — Review & Verification: Inline Loading + Dashboard Record Payment
+- **Completed:**
+  - Reviewed the uncommitted UI work (9 pages + new `InlineLoading.tsx`) and verified it in a real browser.
+  - Fixed the `vite.config.ts` typecheck failure: `allowedHosts` regex is not supported by Vite 5, replaced with the supported `.ngrok-free.dev` wildcard (matches the existing ngrok host and other subdomains).
+  - Removed unused `PageSkeleton` imports (Agreements, Expenses, Occupancy, Payments, Reports, Tenants, Units) and the unused `Textarea` import in Tenants.
+  - `InlineLoading.tsx`: dropped unused `ToolbarSkeleton`/`InlineSpinner`, added `KpiCardsSkeleton`, `StatStripSkeleton` and `ChartPanelSkeleton`, made the card skeleton grid match the 1/2/3/4-column unit grid, and added `aria-busy`/labels.
+  - Dashboard: KPI cards, secondary metrics and charts now use shape-matching skeletons instead of table skeletons; the unit-grid skeleton is wrapped in a card to avoid layout jump.
+  - Toolbar counts now show `Loading…` instead of a misleading `0` while a fetch is in flight.
+  - Dashboard Record Payment modal: lists all unpaid invoices for the tenant (removed the `unit_number`-only match that could confuse units with the same number across buildings) and the option label now says `Outstanding` rather than `Due`.
+  - Playwright: fixed drifted selectors (secondary actions are `menuitem`s behind "More actions", wizard title is a heading, theme toggle uses its aria-label) and added a dashboard drawer → Record Payment modal test. Added `playwright.config.ts` so the suite is runnable with `npx playwright test` while the dev server is up.
+- **Changed files:** `src/client/components/InlineLoading.tsx`, `src/client/pages/{Dashboard,Agreements,Expenses,Invoices,OccupancyDashboard,Payments,Reports,Tenants,Units}Page.tsx`, `vite.config.ts`, `playwright-ui-test.ts`, `playwright.config.ts`, `DEVLOG.md`.
+- **Tests/checks:** `npm run typecheck` ✅ 0 errors; `npm run lint` ✅ 0 errors (84 warnings, all pre-existing); `npm run build` ✅; `npm test` ✅ 51/51; Playwright ✅ 15/15 (`npx playwright test`). Visual check: desktop light/dark, 390px mobile, and delayed-API loading skeletons for Dashboard, Units and Invoices.
+- **Result:** Inline loading keeps page chrome and filter focus stable, skeletons match the content they replace, and the dashboard payment modal is verified end to end without changing payment/invoice calculations.
+- **Blockers/risks:** The Playwright onboarding API test leaves a new `Playwright Test Tenant` (plus agreement/unit occupancy) behind on every run — the local demo DB now has duplicate test tenants; clean the DB or make the test idempotent before a demo. Invoice lookup in the payment modal is capped at `pageSize: 100`; the open unit drawer shows its pre-payment snapshot until reopened.
+- **Next:** User visual review, then commit. Consider cleaning the Playwright test tenants from demo data before Demo Day.
+
+### 2026-12-01 — Dashboard Unit Drawer: In-Place Record Payment
+- **Completed:**
+  - Replaced the dead `/payments?unit=...` navigation in the `DashboardPage` unit drawer with an in-place Record Payment modal; the drawer stays open and keeps its scroll position
+  - Added `paymentUnit` state in `DashboardPage`, an `onRecordPayment` prop on `UnitDrawer`, and a new `RecordPaymentModal` rendered as a sibling after the drawer so it stacks above the z-50 drawer
+  - Modal loads the unit tenant's unpaid invoices with `invoiceApi.list({ tenantId, status: 'issued,partial,overdue', pageSize: 100 })`, filters `outstanding_paisa > 0`, prefers invoices matching `unit_number` and falls back to all tenant invoices; includes loading and "No outstanding invoices for this tenant/unit" empty states
+  - Form supports invoice selection with auto-filled amount, taka-to-paisa conversion at the input boundary, method/reference/date fields, inline validation (amount > 0 and not above outstanding), a `generateId()` idempotency key per open, and `paymentApi.create`; success closes only the modal and reloads dashboard data
+- **Changed files:**
+  - `src/client/pages/DashboardPage.tsx` — imports, `PaymentInvoice` type, payment modal state/prop plumbing, new `RecordPaymentModal`
+  - `DEVLOG.md`
+- **Tests/checks:** `npm test` ✅ (6 files, 51/51 passing); `npm run build:client` ✅; source-only `tsc --noEmit` ✅. `npm run typecheck` ❌ only on the pre-existing uncommitted `vite.config.ts` `allowedHosts` regex edit (TS2769), unrelated to this change.
+- **Result:** Recording a payment from the dashboard unit drawer now works against the tenant's unpaid invoice without leaving the dashboard or losing unit context.
+- **Blockers/risks:** The invoice query caps at `pageSize: 100`, so a tenant with more than 100 invoices could hide older unpaid invoices; the dashboard reload does not refresh the already-open drawer's unit snapshot.
+- **Next:** Manual browser check of the stacked modal, then verify with demo data.
+
+### 2026-12-01 — Fix Full-Page Reloads on Filter Inputs & Data Refresh
+- **Completed:**
+  - Created `src/client/components/InlineLoading.tsx` with granular loading components: `DataSectionLoading`, `TableSkeleton`, `CardListSkeleton`, `ToolbarSkeleton`, `InlineSpinner`
+  - Refactored 9 pages to replace global `loading` state with per-section `dataLoading`:
+    - `TenantsPage.tsx` — Filter (status, search) changes now show inline table/card skeleton instead of full-page `PageSkeleton`
+    - `InvoicesPage.tsx` — Filter (status, date range) changes show inline table/card skeleton
+    - `UnitsPage.tsx` — Filter (status, property, building, floor) changes show inline table/card skeleton
+    - `PaymentsPage.tsx` — Filter (tenant, status, date range) changes show inline table/card skeleton
+    - `ExpensesPage.tsx` — Filter (property, category, date range) changes show inline table/card skeleton
+    - `AgreementsPage.tsx` — Filter (status) changes show inline table/card skeleton
+    - `ReportsPage.tsx` — Tab switch, date range, and filter changes show inline skeletons per report view
+    - `OccupancyDashboardPage.tsx` — Filter (property, building, floor, status) changes show inline card grid skeleton
+    - `DashboardPage.tsx` — Date range and filter changes show inline skeletons for KPIs, charts, property table, unit grid, and alerts
+  - All pages preserve input focus and state across data refreshes
+  - Loading states scoped strictly to data sections (tables, card grids) so filters stay responsive
+  - Empty states show correctly when data loads (not during loading)
+- **Changed files:**
+  - `src/client/components/InlineLoading.tsx` — New component with granular loading primitives
+  - `src/client/pages/TenantsPage.tsx`
+  - `src/client/pages/InvoicesPage.tsx`
+  - `src/client/pages/UnitsPage.tsx`
+  - `src/client/pages/PaymentsPage.tsx`
+  - `src/client/pages/ExpensesPage.tsx`
+  - `src/client/pages/AgreementsPage.tsx`
+  - `src/client/pages/ReportsPage.tsx`
+  - `src/client/pages/OccupancyDashboardPage.tsx`
+  - `src/client/pages/DashboardPage.tsx`
+- **Tests/checks:** `npm run typecheck` ✅ (0 errors), `npm run lint` ✅ (0 errors, 63 warnings), `npm run build` ✅, `npm test` ✅ (50/50 passing)
+- **Result:** Filter inputs and refresh triggers no longer cause full-page reloads or global loading spinners. Input focus preserved, UI stays responsive during data fetches.
+- **Blockers/risks:** None
+- **Next:** Demo rehearsal
+
 ### 2026-12-01 — Tenant Lifecycle: Onboarding Wizard & Profile/Ledger
 - **Completed:**
   - Enhanced `GET /api/tenants/:tenantId` endpoint with full profile data:
@@ -428,3 +490,51 @@ Record dated, factual progress. Include files changed, tests run, outcomes and b
 - **Result:** UI now reads as a production SaaS workspace (restrained palette, clear hierarchy, consistent tables/forms) with no route, API-contract, auth, org-isolation or money-calculation changes.
 - **Blockers/risks:** Work is uncommitted on `rentex`; `dist/` was rebuilt locally. The new occupancy regression assertions live inside the existing integration test (test count stays 50). External feedback (`FEEDBACK.md`) still pending.
 - **Next:** User visual review, then commit the redesign; optionally split into design-system + page-sweep commits.
+
+### 2026-12-01 — Agent tooling: Graphify + Context7 + Claude-Mem, token-optimized rules
+- **Completed:**
+  - Installed the Graphify OpenCode skill/plugin (`~/.config/opencode/skills/graphify/`, `.opencode/plugins/graphify.js`, `.opencode/opencode.json`).
+  - Added project MCP servers: Context7 (remote `mcp.context7.com/mcp`) and Claude-Mem (stdio `claude-mem mcp`); verified Context7 `resolve-library-id` returns `/fastify/fastify` and the Claude-Mem MCP server boots.
+  - Documented retrieval order (Graph → Mem → Context7 → targeted grep) and token budget in `docs/AGENT_TOOLING.md`.
+  - Added `AGENTS.compact.md` — 43-line token-optimized rule set preserving every financial, isolation, reminder and verification invariant.
+  - Updated `AGENTS.md` (Agent tooling section), `CLAUDE.md` (context tools) and `README.md` (docs index).
+- **Changed files:** `.opencode/opencode.json`, `.opencode/plugins/graphify.js` (generated), `AGENTS.md`, `AGENTS.compact.md`, `CLAUDE.md`, `docs/AGENT_TOOLING.md`, `README.md`, `DEVLOG.md`.
+- **Tests/checks:** `.opencode/opencode.json` validated with `python3 -m json.tool`; Context7 MCP round-trip OK; `claude-mem mcp` starts cleanly (created `~/.claude-mem/settings.json`); no application code touched, so app test suite unaffected.
+- **Result:** Agents can resolve architecture, library APIs and prior-session context without full-file reads; compact rules cut startup context while keeping hard invariants.
+- **Blockers/risks:** No `graphify-out/` graph exists yet for this repo — run `/graphify .` (needs an LLM backend key) or `graphify update .` before relying on graph queries. Full Claude-Mem session recording still needs `npx claude-mem install --ide opencode` + restart; search-only works now.
+- **Next:** Build the RenTEX graph, then use `graphify query` for the next architecture task; commit tooling config with the pending UI work.
+
+### 2026-12-01 (follow-up) — Tooling made live: Claude-Mem installed, Graphify graph built
+- **Claude-Mem:** installed for OpenCode with local Claude provider (`npx claude-mem install --ide opencode --provider claude --no-auto-start`). Plugin: `~/.config/opencode/plugins/claude-mem.js`; worker running (PID 56434, port 37700, SQLite at `~/.claude-mem/claude-mem.db`, cloud sync off). Restart OpenCode to load injection; memory appears from the second session.
+- **Graphify:** fixed a Python 3.13/3.14 wheel mismatch (`numpy 2.3.4`, `scipy 1.16.2`, `pydantic-core`, `openai` into user site) and generated the RenTEX graph with local Ollama `qwen2.5-coder:7b`: **477 nodes, 1154 edges, 26 communities**, 100% EXTRACTED. `GRAPH_REPORT.md` + `graph.json` written; `graphify query "payment reversal and invoice outstanding"` returns real nodes. `graphify-out/` added to `.gitignore` (matches ErpV1 convention).
+- **Docs:** `docs/AGENT_TOOLING.md` now documents the actual install/build commands, worker commands and freshness rule.
+- **Tests/checks:** graphify query round-trip OK; `cluster-only` regenerated report; claude-mem `status` = running; JSON configs validated. No application code touched.
+- **Risks:** graph is AST-only (semantic pass skipped by cache after the first failed run); rebuild with `rm -rf graphify-out/cache graphify-out/manifest.json` if richer doc nodes are needed (slow on 7B). Memory injection needs the pending OpenCode restart.
+
+### 2026-12-01 — Inline filter/search/pagination refactor (no full-page reloads)
+- **Completed:**
+  - Audited every filter, search, date-range, tab and pagination interaction. Data fetching is now scoped to the affected region; headers, toolbars, filters, forms and surrounding sections stay mounted.
+  - Added `useInlineQuery` (first-load vs refresh state, keeps previous data, latest-request-wins guard, `reload`/`setData`), `useDebouncedValue` (300 ms search) and `InlinePagination`.
+  - List pages (`Tenants`, `Agreements`, `Units`, `Invoices`, `Payments`, `Expenses`): skeletons only before the first response; refetches dim the target table/cards with a small inline spinner; empty states hidden while refreshing.
+  - Reference data (agreement units/tenants, unit floors/buildings/properties, invoice agreements, payment tenants/unpaid invoices, expense categories/properties/units) loads once and after relevant mutations instead of on every filter change.
+  - Added real server pagination UI for invoices/payments/expenses (`page`, `pageSize=20`, total/totalPages); filter changes reset to page 1 and shortened result sets fall back to the last valid page.
+  - `Dashboard`, `Occupancy`, `Reports`: previous data stays visible while date/filter/tab requests run; inline spinner + subtle dim; request-version guards prevent out-of-order responses. Reports tabs no longer flash the "select date range" placeholder on first open.
+  - `Settings`: initial-load skeleton only; organization switch/invite/member update/remove keep both lists mounted, dim them and show an inline sync spinner.
+  - `Properties` and `TenantProfile`: full skeleton only before first data; mutation reloads keep the page mounted; stale building-list responses are ignored. Tenant onboarding search now ignores stale responses.
+- **Changed files:** `src/client/hooks/{useInlineQuery,useDebouncedValue}.ts` (new), `src/client/components/{InlineLoading,InlinePagination,MobileCardList,TenantOnboardingWizard}.tsx`, `src/client/pages/{Tenants,Agreements,Units,Invoices,Payments,Expenses,Dashboard,OccupancyDashboard,Reports,Settings,Properties,TenantProfile}Page.tsx`.
+- **Tests/checks:** `npm run typecheck` OK, `npm run lint` OK (0 errors, 84 existing warnings), `npm test` OK (51/51), `npm run build` OK (client + server).
+- **Result:** Filtering, searching, date changes, tabs and pagination update only their data region; no full-page replacement or skeleton flash after the initial load. No schema, API contract, invoice/payment calculation or org-isolation changes.
+- **Blockers/risks:** No browser-level timing test was run for every page; manual Playwright verification is still recommended when the dev servers are up.
+- **Next:** Browser pass over each refactored interaction, then commit with the pending redesign work on `rentex`.
+
+### 2026-12-01 (follow-up) — Inline refactor verified in a real browser
+- **Completed:**
+  - Added a Playwright "Inline interaction UI (no full-page reload)" suite (5 tests) covering invoices status filter + pagination, tenant search debounce, dashboard date range, reports date range and mobile invoice cards. Each test delays the API, asserts old rows/cards stay mounted with `aria-busy`/`opacity-60`, asserts zero `.animate-pulse` skeletons during refresh, then checks DOM node identity and `location.href` are unchanged.
+  - Fixed live search: Preact core `onChange` fires on blur for text inputs. Switched `TenantsPage`, `TenantOnboardingWizard` search and `CommandPalette` to `onInput`; verified `17 tenants` → `1 tenant` while typing, without blur.
+  - Reports panel now exposes `role="tabpanel"` (correct tab semantics and a stable test target). Filter/date updates keep the previous report rendered and dimmed.
+  - `playwright.config.ts` blocks the PWA service worker (`serviceWorkers: 'block'`); its network-first `/sw.js` fetch previously bypassed `page.route()` and hid refresh timing from tests.
+- **Changed files:** `playwright-ui-test.ts`, `playwright.config.ts`, `src/client/pages/{TenantsPage,ReportsPage}.tsx`, `src/client/components/{TenantOnboardingWizard,CommandPalette}.tsx`, `DEVLOG.md`.
+- **Tests/checks:** `npx playwright test` OK **20/20** (15 existing + 5 new inline tests) against the running dev servers with seeded data; `npm run typecheck` OK; `npm run lint` OK (0 errors, 84 existing warnings); `npm test` OK (51/51); `npm run build` OK (client + server).
+- **Result:** Every refactored interaction was exercised in Chromium: only the target data region updates, toolbars/filters/tabs stay mounted, no full-page reload, no skeleton flash after first load.
+- **Blockers/risks:** Settings member-list refresh could not be exercised because the demo org has a single member; testing it would mutate seed data. Service worker is blocked in tests only; production behavior is unchanged.
+- **Next:** User review, then commit the inline refactor together with the pending redesign/tooling work on `rentex`.

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'preact/hooks';
+import { useState, useEffect, useCallback, useRef } from 'preact/hooks';
 import { ComponentChildren } from 'preact';
 import { tenantApi, unitApi } from '../utils/api';
 import { formatCurrency, getCurrentDateInDhaka, takaInputToPaisa } from '../../shared/utils';
@@ -107,10 +107,12 @@ export function TenantOnboardingWizard({ isOpen, onClose, onSuccess, prefillUnit
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [searchDebounce, setSearchDebounce] = useState('');
+  const searchRequestId = useRef(0);
 
   // Reset on close
   useEffect(() => {
     if (!isOpen) {
+      searchRequestId.current += 1;
       setStep('tenant');
       setData(initialData);
       setSearchDebounce('');
@@ -132,6 +134,7 @@ export function TenantOnboardingWizard({ isOpen, onClose, onSuccess, prefillUnit
       if (searchDebounce.trim().length >= 2) {
         searchTenants(searchDebounce);
       } else {
+        searchRequestId.current += 1;
         setData(prev => ({ ...prev, searchResults: [] }));
       }
     }, 300);
@@ -156,8 +159,11 @@ export function TenantOnboardingWizard({ isOpen, onClose, onSuccess, prefillUnit
   };
 
   const searchTenants = async (query: string) => {
+    const requestId = ++searchRequestId.current;
     try {
       const res = await tenantApi.list({ search: query, status: 'active' });
+      // Ignore responses that arrive after a newer search or a reset.
+      if (requestId !== searchRequestId.current) return;
       if (res.success) {
         setData(prev => ({ ...prev, searchResults: res.data.tenants }));
       }
@@ -167,11 +173,13 @@ export function TenantOnboardingWizard({ isOpen, onClose, onSuccess, prefillUnit
   };
 
   const handleSearchChange = (value: string) => {
+    searchRequestId.current += 1;
     setSearchDebounce(value);
     setData(prev => ({ ...prev, tenantSearch: value }));
   };
 
   const selectExistingTenant = (tenant: TenantSearchResult) => {
+    searchRequestId.current += 1;
     setData(prev => ({
       ...prev,
       tenantId: tenant.id,
@@ -183,6 +191,7 @@ export function TenantOnboardingWizard({ isOpen, onClose, onSuccess, prefillUnit
   };
 
   const createNewTenant = () => {
+    searchRequestId.current += 1;
     setData(prev => ({ ...prev, useExistingTenant: false, tenantId: undefined, searchResults: [] }));
   };
 
@@ -337,7 +346,7 @@ export function TenantOnboardingWizard({ isOpen, onClose, onSuccess, prefillUnit
                   <Input
                     type="text"
                     value={data.tenantSearch}
-                    onChange={(e: Event) => handleSearchChange((e.currentTarget as HTMLInputElement).value)}
+                    onInput={(e: Event) => handleSearchChange((e.currentTarget as HTMLInputElement).value)}
                     placeholder="Search by name, phone, or email..."
                   />
                 </FormField>

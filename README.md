@@ -2,23 +2,44 @@
 
 RenTEX is a Bangladesh-first, multi-organization web application for **individual landlords** and **property management companies** to manage owners, properties, buildings, floors, rental units, tenants, rental agreements, monthly BDT rent invoices, partial/full payments, expenses, financial reports, and WhatsApp Click-to-Chat rent reminders.
 
-## Screenshots (Light / Dark Mode)
+## Screenshots (v2 — Current UI)
 
-| Page | Light | Dark |
-|------|-------|------|
-| Login | ![Login](screenshots/01-login.png) | ![Login Dark](screenshots/dark/01-login.png) |
-| Register | ![Register](screenshots/02-register.png) | ![Register Dark](screenshots/dark/02-register.png) |
-| Dashboard | ![Dashboard](screenshots/03-dashboard.png) | ![Dashboard Dark](screenshots/dark/03-dashboard.png) |
-| Properties | ![Properties](screenshots/04-properties.png) | ![Properties Dark](screenshots/dark/04-properties.png) |
-| Units | ![Units](screenshots/05-units.png) | ![Units Dark](screenshots/dark/05-units.png) |
-| Tenants | ![Tenants](screenshots/06-tenants.png) | ![Tenants Dark](screenshots/dark/06-tenants.png) |
-| Agreements | ![Agreements](screenshots/07-agreements.png) | ![Agreements Dark](screenshots/dark/07-agreements.png) |
-| Invoices | ![Invoices](screenshots/08-invoices.png) | ![Invoices Dark](screenshots/dark/08-invoices.png) |
-| WhatsApp Reminder | ![Reminder](screenshots/09-invoice-reminder-modal.png) | ![Reminder Dark](screenshots/dark/09-invoice-reminder-modal.png) |
-| Payments | ![Payments](screenshots/10-payments.png) | ![Payments Dark](screenshots/dark/10-payments.png) |
-| Expenses | ![Expenses](screenshots/11-expenses.png) | ![Expenses Dark](screenshots/dark/11-expenses.png) |
-| Reports | ![Reports](screenshots/12-reports.png) | ![Reports Dark](screenshots/dark/12-reports.png) |
-| Settings | ![Settings](screenshots/13-settings.png) | ![Settings Dark](screenshots/dark/13-settings.png) |
+### Desktop (1920×1080)
+
+| Page | Screenshot |
+|------|------------|
+| Login | ![Login](screenshots/v2/desktop/01-login.png) |
+| Register | ![Register](screenshots/v2/desktop/02-register.png) |
+| Dashboard | ![Dashboard](screenshots/v2/desktop/03-dashboard.png) |
+| Properties | ![Properties](screenshots/v2/desktop/04-properties.png) |
+| Units | ![Units](screenshots/v2/desktop/05-units.png) |
+| Tenants | ![Tenants](screenshots/v2/desktop/06-tenants.png) |
+| Agreements | ![Agreements](screenshots/v2/desktop/07-agreements.png) |
+| Invoices | ![Invoices](screenshots/v2/desktop/08-invoices.png) |
+| Payments | ![Payments](screenshots/v2/desktop/09-payments.png) |
+| Expenses | ![Expenses](screenshots/v2/desktop/10-expenses.png) |
+| Reports | ![Reports](screenshots/v2/desktop/11-reports.png) |
+| Occupancy | ![Occupancy](screenshots/v2/desktop/12-occupancy.png) |
+| Settings | ![Settings](screenshots/v2/desktop/13-settings.png) |
+| WhatsApp Reminder | ![WhatsApp Reminder](screenshots/v2/desktop/14-invoice-reminder-modal.png) |
+
+### Mobile (iPhone 15 — 393×852)
+
+| Page | Screenshot |
+|------|------------|
+| Login | ![Login Mobile](screenshots/v2/mobile/01-login.png) |
+| Register | ![Register Mobile](screenshots/v2/mobile/02-register.png) |
+| Dashboard | ![Dashboard Mobile](screenshots/v2/mobile/03-dashboard.png) |
+| Properties | ![Properties Mobile](screenshots/v2/mobile/04-properties.png) |
+| Units | ![Units Mobile](screenshots/v2/mobile/05-units.png) |
+| Tenants | ![Tenants Mobile](screenshots/v2/mobile/06-tenants.png) |
+| Agreements | ![Agreements Mobile](screenshots/v2/mobile/07-agreements.png) |
+| Invoices | ![Invoices Mobile](screenshots/v2/mobile/08-invoices.png) |
+| Payments | ![Payments Mobile](screenshots/v2/mobile/09-payments.png) |
+| Expenses | ![Expenses Mobile](screenshots/v2/mobile/10-expenses.png) |
+| Reports | ![Reports Mobile](screenshots/v2/mobile/11-reports.png) |
+| Occupancy | ![Occupancy Mobile](screenshots/v2/mobile/12-occupancy.png) |
+| Settings | ![Settings Mobile](screenshots/v2/mobile/13-settings.png) |
 
 ## Key Capabilities
 
@@ -86,4 +107,6 @@ npm run build
 - `docs/DEMO_SCRIPT.md` — Live Demo Day walkthrough script
 - `docs/demo-day-deck.html` — Spark2Ship Demo Day presentation slides
 - `docs/ACCEPTANCE_TESTS.md` — P0 & P1 acceptance criteria
+- `AGENTS.compact.md` — Token-optimized agent rule set
+- `docs/AGENT_TOOLING.md` — Graphify, Context7 and Claude-Mem usage + token budget
 - `AUDIT/README.md`, `AUDIT/ROADMAP.md` & `AUDIT/FINAL-ROADMAP.md` — Spark2Ship competition audit & prioritized execution roadmap

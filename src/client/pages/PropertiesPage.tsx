@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'preact/hooks';
+import { useState, useEffect, useRef } from 'preact/hooks';
 import { propertyApi, ownerApi, buildingApi, floorApi } from '../utils/api';
 import { showToast } from '../components/Toaster';
 import { PageSkeleton } from '../components/LoadingSpinner';
+import { InlineRefreshing } from '../components/InlineLoading';
 import { Modal, FormField, FormGrid, FormSection, FormActions, Input, Select, Textarea } from '../components/Modal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 
@@ -40,7 +41,9 @@ export function PropertiesPage() {
   const [owners, setOwners] = useState<Owner[]>([]);
   const [buildings, setBuildings] = useState<Building[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
+  const buildingRequestId = useRef(0);
 
   const [showPropertyModal, setShowPropertyModal] = useState(false);
   const [editingProperty, setEditingProperty] = useState<Property | null>(null);
@@ -95,6 +98,7 @@ export function PropertiesPage() {
       showToast({ type: 'error', title: 'Failed to load data', message: error.message });
     } finally {
       setLoading(false);
+      setHasLoaded(true);
     }
   };
 
@@ -103,11 +107,14 @@ export function PropertiesPage() {
   }, []);
 
   const loadBuildings = async (propertyId: string) => {
+    const requestId = ++buildingRequestId.current;
     try {
       const res = await buildingApi.list(propertyId);
-      if (res.success) setBuildings(res.data.buildings);
+      if (requestId === buildingRequestId.current && res.success) setBuildings(res.data.buildings);
     } catch (error: any) {
-      showToast({ type: 'error', title: 'Failed to load buildings', message: error.message });
+      if (requestId === buildingRequestId.current) {
+        showToast({ type: 'error', title: 'Failed to load buildings', message: error.message });
+      }
     }
   };
 
@@ -308,10 +315,10 @@ export function PropertiesPage() {
     }
   };
 
-  if (loading) return <PageSkeleton variant="properties" />;
+  if (!hasLoaded) return <PageSkeleton variant="properties" />;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" aria-busy={loading || undefined}>
       <div className="page-header">
         <div>
           <h1 className="page-title">Properties</h1>
@@ -319,6 +326,7 @@ export function PropertiesPage() {
             {owners.length} owner{owners.length === 1 ? '' : 's'} · {properties.length} propert{properties.length === 1 ? 'y' : 'ies'} · buildings and floors in one portfolio view.
           </p>
         </div>
+        {loading && <InlineRefreshing />}
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={openOwnersModal} className="btn-secondary">
             <UsersIcon /> Owners ({owners.length})

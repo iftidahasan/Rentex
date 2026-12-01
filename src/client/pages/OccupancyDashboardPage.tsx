@@ -1,11 +1,11 @@
-import { useState, useEffect } from 'preact/hooks';
+import { useState, useEffect, useRef } from 'preact/hooks';
 import { reportApi } from '../utils/api';
 import { formatCurrency } from '../../shared/utils';
 import { showToast } from '../components/Toaster';
-import { PageSkeleton } from '../components/LoadingSpinner';
 import { Modal } from '../components/Modal';
 import { EmptyState, EmptyIllustrations } from '../components/EmptyState';
 import { TenantOnboardingWizard } from '../components/TenantOnboardingWizard';
+import { DataSectionLoading, InlineRefreshing } from '../components/InlineLoading';
 
 interface Unit {
   id: string;
@@ -66,7 +66,9 @@ export function OccupancyDashboardPage() {
   const [properties, setProperties] = useState<FilterOption[]>([]);
   const [buildings, setBuildings] = useState<FilterOption[]>([]);
   const [floors, setFloors] = useState<FilterOption[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [dataLoading, setDataLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const occupancyRequestId = useRef(0);
   const [filters, setFilters] = useState<Filters>({
     propertyId: '',
     buildingId: '',
@@ -89,9 +91,11 @@ export function OccupancyDashboardPage() {
   };
 
   const loadData = async () => {
+    const requestId = ++occupancyRequestId.current;
     try {
-      setLoading(true);
+      setDataLoading(true);
       const response = await reportApi.getOccupancyDashboard(filters);
+      if (requestId !== occupancyRequestId.current) return;
       if (response.success && response.data) {
         setUnits(response.data.units);
         setSummary(response.data.summary);
@@ -108,9 +112,14 @@ export function OccupancyDashboardPage() {
         }));
       }
     } catch (error: any) {
-      showToast({ type: 'error', title: 'Failed to load occupancy data', message: error.message });
+      if (requestId === occupancyRequestId.current) {
+        showToast({ type: 'error', title: 'Failed to load occupancy data', message: error.message });
+      }
     } finally {
-      setLoading(false);
+      if (requestId === occupancyRequestId.current) {
+        setDataLoading(false);
+        setHasLoaded(true);
+      }
     }
   };
 
@@ -153,8 +162,6 @@ export function OccupancyDashboardPage() {
 
   const hasActiveFilters = filters.propertyId || filters.buildingId || filters.floorId || filters.status;
 
-  if (loading) return <PageSkeleton variant="occupancy" />;
-
   return (
     <div className="space-y-6">
       {/* Page Header */}
@@ -174,10 +181,11 @@ export function OccupancyDashboardPage() {
             <ResetIcon /> Clear filters
           </button>
         )}
+        {dataLoading && hasLoaded && <InlineRefreshing label="Updating occupancy…" />}
       </div>
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className={`grid grid-cols-2 gap-4 transition-opacity lg:grid-cols-5 ${dataLoading && hasLoaded ? 'opacity-60' : ''}`}>
         <StatCard
           label="Total Units"
           value={summary.totalUnits}
@@ -282,12 +290,15 @@ export function OccupancyDashboardPage() {
         <div className="card-header">
           <h2 className="card-title">Units <span className="ml-1 text-ink-400">({units.length})</span></h2>
           <div className="flex items-center gap-3 text-[11.5px] text-ink-500 dark:text-ink-400">
+            {dataLoading && hasLoaded && <InlineRefreshing />}
             <LegendItem color="bg-emerald-500" label="Available" />
             <LegendItem color="bg-brand-600" label="Occupied" />
             <LegendItem color="bg-amber-500" label="Maintenance" />
           </div>
         </div>
-        {units.length === 0 ? (
+        {!hasLoaded ? (
+          <DataSectionLoading variant="cards" rows={8} />
+        ) : units.length === 0 ? (
           <div className="p-12">
             <EmptyState
               illustration={EmptyIllustrations.Units}
@@ -302,7 +313,7 @@ export function OccupancyDashboardPage() {
             />
           </div>
         ) : (
-          <div className="p-4">
+          <div className={`p-4 transition-opacity ${dataLoading ? 'opacity-60' : ''}`} aria-busy={dataLoading || undefined}>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
               {units.map(unit => (
                 <UnitCard key={unit.id} unit={unit} onClick={() => openUnitDetail(unit)} />
