@@ -1,7 +1,15 @@
 # RenTEX Demo Day Script
 
+## Live Demo
+**Production:** https://rentex.fly.dev/
+
 ## Demo objective
 Show that a landlord or property management company can operate a multi-property rental portfolio from one web dashboard.
+
+### Demo Credentials
+- **Email:** `demo@rentex.app`
+- **Password:** `demo123`
+- Or click **Fill Demo** on the login page
 
 ## 7-Minute Walkthrough (Aligned with Spark2Ship Level 4: 6 Required Beats)
 

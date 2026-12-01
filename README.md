@@ -2,6 +2,19 @@
 
 RenTEX is a Bangladesh-first, multi-organization web application for **individual landlords** and **property management companies** to manage owners, properties, buildings, floors, rental units, tenants, rental agreements, monthly BDT rent invoices, partial/full payments, expenses, financial reports, and WhatsApp Click-to-Chat rent reminders.
 
+## 🚀 Live Demo
+
+**Production:** https://rentex.fly.dev/
+
+Deployed on Fly.io free tier (256MB shared CPU, 1GB persistent volume, Singapore region).
+
+### Demo Credentials
+- **Email:** `demo@rentex.app`
+- **Password:** `demo123`
+- Or click **Fill Demo** on the login page
+
+> The demo database is pre-seeded with a sample portfolio (organization, properties, buildings, units, tenants, agreements, invoices, payments).
+
 ## Screenshots (v2 — Current UI)
 
 ### Desktop (1920×1080)
@@ -89,6 +102,38 @@ npm run build
 NODE_ENV=production npm start
 ```
 The built Fastify server serves both `/api/*` and the compiled Preact SPA from `dist/client` on `http://localhost:5678` (or `PORT` env var).
+
+## Fly.io Deployment (Free Tier)
+
+RenTEX is deployed on Fly.io free tier. To deploy your own:
+
+```bash
+# 1. Install flyctl
+curl -L https://fly.io/install.sh | sh
+
+# 2. Authenticate
+flyctl auth login
+
+# 3. Launch (creates fly.toml + Dockerfile if not present)
+flyctl launch --no-deploy
+
+# 4. Create persistent volume for SQLite
+flyctl volumes create rentex_data --size 1 --region sin
+
+# 5. Set production secrets
+flyctl secrets set COOKIE_SECRET="$(openssl rand -base64 32)" COOKIE_SECURE=true
+
+# 6. Deploy
+flyctl deploy
+```
+
+**Free tier limits:**
+- 1 shared CPU, 256MB RAM
+- 1GB persistent volume
+- 160GB monthly outbound bandwidth
+- Auto-stop/start on idle
+
+**Configuration files:** `Dockerfile`, `fly.toml`, `.dockerignore`
 
 ## Verification Commands
 

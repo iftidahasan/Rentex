@@ -1,5 +1,8 @@
 # Deployment & Operations
 
+## Live Demo
+**Production:** https://rentex.fly.dev/
+
 ## Runtime & Stack
 - **Runtime:** Node.js (v20+ / tested on v26.7.0)
 - **Server:** Fastify 4 compiled from `src/server/` to `dist/server/server/index.js`
@@ -62,3 +65,64 @@ curl http://127.0.0.1:6757/health
 
 ## Rollback
 Stop the Node process, restore the pre-release SQLite backup created via `sqlite3 ... ".backup"`, check out the previous Git commit, run `npm ci && npm run build`, and restart `NODE_ENV=production npm start`. Never delete or truncate financial tables (`rent_invoices`, `payments`, `expenses`, `audit_logs`) during rollback.
+
+## Fly.io Deployment (Free Tier)
+
+RenTEX is deployed on Fly.io free tier with the following configuration:
+
+### Live URL
+https://rentex.fly.dev/
+
+### Fly.io Config (`fly.toml`)
+```toml
+app = "rentex"
+primary_region = "sin"  # Singapore - closest to Bangladesh
+
+[build]
+  dockerfile = "Dockerfile"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = true
+  auto_start_machines = true
+  min_machines_running = 0
+
+[[vm]]
+  memory = "256mb"
+  cpu_kind = "shared"
+  cpus = 1
+
+[mounts]
+  source = "rentex_data"
+  destination = "/data"
+
+[env]
+  NODE_ENV = "production"
+  HOST = "0.0.0.0"
+  PORT = "8080"
+  DATABASE_PATH = "/data/rentex.db"
+```
+
+### Required Secrets
+```bash
+flyctl secrets set COOKIE_SECRET="$(openssl rand -base64 32)" COOKIE_SECURE=true
+```
+
+### Volume (Persistent SQLite)
+```bash
+flyctl volumes create rentex_data --size 1 --region sin
+```
+
+### Free Tier Compliance
+- 1 shared CPU, 256MB RAM
+- 1GB persistent volume
+- 160GB monthly outbound bandwidth
+- Auto-stop/start enabled (`min_machines_running = 0`)
+- No dedicated IPv4 (shared)
+
+### Build Notes
+- Uses `node:20` (Debian Bookworm, glibc) — Alpine musl caused SIGSEGV with better-sqlite3
+- `better-sqlite3@^11.10.0` — v13+ requires Node ≥22
+- Native modules rebuilt in runtime stage via `npm install --omit=dev`
+- `npm install` (not `npm ci`) for lock file flexibility across Node versions
