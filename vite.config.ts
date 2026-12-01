@@ -49,15 +49,16 @@ export default defineConfig({
     emptyOutDir: true,
   },
   server: {
-    port: 5173,
+    port: 5678,
+    strictPort: true,
     allowedHosts: ['unmoralistic-pedro-nonorthographical.ngrok-free.dev'],
     proxy: {
       '/api': {
-        target: 'http://localhost:3000',
+        target: 'http://localhost:6757',
         changeOrigin: true,
       },
       '/auth': {
-        target: 'http://localhost:3000',
+        target: 'http://localhost:6757',
         changeOrigin: true,
       },
     },

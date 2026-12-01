@@ -53,11 +53,11 @@ cp .env.example .env
 # 3. Initialize database schema & seed demo portfolio
 npm run db:reset
 
-# 4. Run development servers (API :3000 + Vite :5173)
+# 4. Run development servers (API :6757 + Vite :5678)
 npm run dev
 ```
 
-Open `http://localhost:5173` and log in with the seeded demo account:
+Open `http://localhost:5678` and log in with the seeded demo account:
 - **Email:** `demo@rentex.app`
 - **Password:** `demo123` (or click **Fill Demo** on the login page when `VITE_DEMO_MODE=true` is set in `.env`)
 
@@ -67,7 +67,7 @@ Open `http://localhost:5173` and log in with the seeded demo account:
 npm run build
 NODE_ENV=production npm start
 ```
-The built Fastify server serves both `/api/*` and the compiled Preact SPA from `dist/client` on `http://localhost:3000`.
+The built Fastify server serves both `/api/*` and the compiled Preact SPA from `dist/client` on `http://localhost:5678` (or `PORT` env var).
 
 ## Verification Commands
 

@@ -7,10 +7,10 @@
 - **Database:** SQLite (`better-sqlite3`, WAL mode, `foreign_keys = ON`), default path `<project-root>/data/rentex.db` (overridable via `DATABASE_PATH`)
 
 ## Environment Variables (`.env.example`)
-- `PORT` (default `3000`) — HTTP port Fastify binds to
+- `PORT` (default `6757`) — HTTP port Fastify binds to
 - `HOST` (default `0.0.0.0`) — Network bind address
 - `NODE_ENV` (`development` | `production`) — Serves `dist/client` in production
-- `CLIENT_URL` (default `http://localhost:5173`) — Allowed CORS origin in development
+- `CLIENT_URL` (default `http://localhost:5678`) — Allowed CORS origin in development
 - `COOKIE_SECRET` — Cookie signing secret (**required** at startup when `NODE_ENV=production`; server throws if unset)
 - `COOKIE_SECURE` (`false` for local HTTP, `true` behind HTTPS reverse proxy) — Controls `Secure` attribute on session cookie
 - `DATABASE_PATH` (default `./data/rentex.db`) — SQLite database file path
@@ -30,7 +30,7 @@ NODE_ENV=production COOKIE_SECRET="<your-strong-random-secret>" npm start
 
 Verify health endpoint:
 ```bash
-curl http://127.0.0.1:3000/health
+curl http://127.0.0.1:6757/health
 ```
 
 ## Database Migration, Backup & Demo Reset

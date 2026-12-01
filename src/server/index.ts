@@ -36,7 +36,7 @@ export async function createApp(): Promise<FastifyInstance> {
   });
 
   await app.register(cors, {
-    origin: process.env.CLIENT_URL || 'http://localhost:5173',
+    origin: process.env.CLIENT_URL || 'http://localhost:5678',
     credentials: true,
   });
 
@@ -105,7 +105,7 @@ const isTestEnv = process.env.NODE_ENV === 'test' || Boolean(process.env.VITEST)
 
 if (!isTestEnv) {
   resolveCookieSecret();
-  const PORT = parseInt(process.env.PORT || '3000', 10);
+  const PORT = parseInt(process.env.PORT || '6757', 10);
   const HOST = process.env.HOST || '0.0.0.0';
 
   runMigrations();
