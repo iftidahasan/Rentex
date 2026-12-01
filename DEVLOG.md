@@ -538,3 +538,15 @@ Record dated, factual progress. Include files changed, tests run, outcomes and b
 - **Result:** Every refactored interaction was exercised in Chromium: only the target data region updates, toolbars/filters/tabs stay mounted, no full-page reload, no skeleton flash after first load.
 - **Blockers/risks:** Settings member-list refresh could not be exercised because the demo org has a single member; testing it would mutate seed data. Service worker is blocked in tests only; production behavior is unchanged.
 - **Next:** User review, then commit the inline refactor together with the pending redesign/tooling work on `rentex`.
+
+### 2026-12-02 — Fly.io Deployment Preparation
+- **Completed:**
+  - Created `Dockerfile` (multi-stage: Node 20 builder + runtime, copies `dist/` and `node_modules/`, exposes 8080)
+  - Created `fly.toml` (app=rentex, region=sin, 256MB shared CPU, 1GB volume at `/data`, auto-stop/start, min_machines=0)
+  - Created `.dockerignore` (excludes node_modules, .git, dist, logs, .md, env files, test artifacts, demo files)
+  - Verified `DATABASE_PATH` env var already used in `src/server/db/database.ts` (line 29)
+  - Verified server binds to `0.0.0.0` via `HOST` env var (defaults to `0.0.0.0` in `src/server/index.ts`)
+  - `/health` endpoint already exists at `src/server/index.ts:48`
+- **Tests/checks:** `npm run build` ✅, `npm run typecheck` ✅, `npm run lint` ✅ (0 errors, 84 pre-existing warnings), `npm test` ✅ 51/51
+- **Files created:** `Dockerfile`, `fly.toml`, `.dockerignore`
+- **Next:** Human runs `flyctl` install, `fly auth login`, `fly launch --no-deploy`, `fly volumes create rentex_data --size 1`, `fly deploy`
