@@ -2,7 +2,7 @@
 
 Token-efficient context sources for RenTEX. Read this once; use the compact rules in `AGENTS.compact.md` for daily work.
 
-Order of retrieval: **Graphify → Claude-Mem → Context7 → targeted grep/read**. Never start by reading the whole repository.
+Order of retrieval: **`docs/AI_MAP.md` → Graphify → Claude-Mem → Context7 → targeted grep/read**. Never start by reading the whole repository.
 
 ---
 
@@ -72,19 +72,19 @@ Rules:
 
 | Do | Don't |
 |----|-------|
-| `grep -n` then `read offset/limit` | Read `DEVLOG.md` (~60 KB) end to end |
-| Read `AGENTS.compact.md` for daily rules | Reload every `docs/*.md` each session |
-| Query the graph with a narrow question | Grep the whole `src/` tree blindly |
+| Read `docs/AI_MAP.md` (~130 lines) first | Scan `src/` or reload all `docs/*.md` each session |
+| `rg -n` then `read offset/limit` (especially `DashboardPage.tsx` 1678L, `reports.ts` 1126L) | Full-read large files (`DEVLOG.md` 72 KB, `IMPLEMENTATION_READINESS_AUDIT.md` 67 KB, `UI_UX_*.md`) |
+| Read `AGENTS.compact.md` for daily rules | Reload `AUDIT/*` historical checklists unless debugging history |
+| Query Graphify with `--budget 1500` | Grep the whole `src/` tree blindly |
 | Fetch one Context7 topic | Paste entire library docs into context |
-| One batched tool call | Many sequential single-file reads |
+| Batch independent read/grep calls | Sequential single-file discovery calls |
 
-Never read: `package-lock.json`, `dist/`, `node_modules/`, `test-results/`, `screenshots/`, `*.pdf`.
-`DEVLOG.md`: `tail -n 80 DEVLOG.md` or grep the date/feature you need.
+Never full-read: `package-lock.json`, `dist/`, `node_modules/`, `test-results/`, `screenshots/`, `*.pdf`, `DEVLOG.md` (`tail`/`grep` only), `docs/IMPLEMENTATION_READINESS_AUDIT.md`, `UI_UX_PRO_RECOMMENDATIONS.md`, `UI_UX_SUGGESTIONS.md`, `AUDIT/*`.
 
 ## Verification after tooling-assisted changes
 
 ```bash
-npm run typecheck && npm run lint && npm test && npm run build
+npm run check           # typecheck + lint + 51 vitest tests + build
 git diff --stat
 ```
 

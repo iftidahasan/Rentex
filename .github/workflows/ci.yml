@@ -1,0 +1,106 @@
+name: CI — Quality, Build & Smoke
+
+on:
+  push:
+    branches: [rentex, main]
+  pull_request:
+    branches: [rentex, main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  quality-and-test:
+    name: Typecheck, Lint, Test & Prod Smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript typecheck
+        run: npm run typecheck
+
+      - name: ESLint
+        run: npm run lint
+
+      - name: Run unit & integration tests (Vitest)
+        run: npm test
+
+      - name: Build client & server bundles
+        env:
+          VITE_DEMO_MODE: 'true'
+        run: npm run build
+
+      - name: Production boot, seed & API smoke test
+        env:
+          NODE_ENV: production
+          HOST: 127.0.0.1
+          PORT: '8080'
+          COOKIE_SECRET: ci-smoke-cookie-secret-minimum-32-chars
+          COOKIE_SECURE: 'false'
+          DATABASE_PATH: /tmp/rentex-ci-smoke.db
+        run: |
+          rm -f /tmp/rentex-ci-smoke.db* /tmp/ci-cookies.txt
+          node dist/server/server/index.js &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID 2>/dev/null || true; rm -f /tmp/rentex-ci-smoke.db* /tmp/ci-cookies.txt' EXIT
+
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/health >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+
+          curl -fsS http://127.0.0.1:8080/health | grep -q '"status":"ok"'
+          node dist/server/server/db/seed.js
+          curl -fsS http://127.0.0.1:8080/login | grep -q 'RenTEX'
+
+          curl -fsS -c /tmp/ci-cookies.txt -X POST http://127.0.0.1:8080/api/auth/login \
+            -H 'Content-Type: application/json' \
+            -d '{"email":"demo@rentex.app","password":"demo123"}' | grep -q '"success":true'
+
+          curl -fsS -b /tmp/ci-cookies.txt http://127.0.0.1:8080/api/dashboard/combined \
+            | grep -q '"totalUnits":19'
+
+          echo "Production smoke checks passed."
+
+  docker-build:
+    name: Docker Image Build Check
+    needs: quality-and-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Dockerfile (no push)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          load: false
+          build-args: |
+            VITE_DEMO_MODE=true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

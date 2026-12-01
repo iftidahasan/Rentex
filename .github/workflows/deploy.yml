@@ -1,0 +1,115 @@
+name: CD — Deploy to Fly.io
+
+on:
+  push:
+    branches: [rentex]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'screenshots/**'
+      - 'AUDIT/**'
+      - '.gitignore'
+  workflow_dispatch:
+    inputs:
+      seed_demo:
+        description: 'Run idempotent demo seed on /data/rentex.db after deploy'
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: deploy-fly-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Pre-Deploy Quality Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install & verify
+        env:
+          VITE_DEMO_MODE: 'true'
+        run: |
+          npm ci
+          npm run check
+
+  deploy:
+    name: Deploy to Fly.io (rentex)
+    needs: verify
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://rentex.fly.dev
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check FLY_API_TOKEN secret
+        id: token_check
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          if [ -z "$FLY_API_TOKEN" ]; then
+            if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+              echo "::error::FLY_API_TOKEN secret is not configured in GitHub repository settings."
+              exit 1
+            fi
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "### Fly.io Deploy Skipped"
+              echo "Set \`FLY_API_TOKEN\` in GitHub Actions secrets to enable automatic deploys:"
+              echo "\`\`\`bash"
+              echo "flyctl tokens create deploy -a rentex | gh secret set FLY_API_TOKEN"
+              echo "\`\`\`"
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice::FLY_API_TOKEN not set; skipping Fly.io deploy on push."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Flyctl
+        if: steps.token_check.outputs.configured == 'true'
+        uses: superfly/flyctl-actions/setup-flyctl@master
+
+      - name: Deploy app to Fly.io
+        if: steps.token_check.outputs.configured == 'true'
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: flyctl deploy --remote-only --app rentex
+
+      - name: Seed demo database (optional, idempotent)
+        if: steps.token_check.outputs.configured == 'true' && inputs.seed_demo == true
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          curl -fsS https://rentex.fly.dev/health >/dev/null || true
+          flyctl ssh console -a rentex -C "node /app/dist/server/server/db/seed.js"
+
+      - name: Verify live production endpoints
+        if: steps.token_check.outputs.configured == 'true'
+        run: |
+          for i in $(seq 1 12); do
+            if curl -fsS https://rentex.fly.dev/health | grep -q '"status":"ok"'; then
+              break
+            fi
+            sleep 3
+          done
+          curl -fsS https://rentex.fly.dev/health | grep -q '"status":"ok"'
+          curl -fsS https://rentex.fly.dev/login | grep -q 'RenTEX'
+          echo "Live verification passed at https://rentex.fly.dev/"

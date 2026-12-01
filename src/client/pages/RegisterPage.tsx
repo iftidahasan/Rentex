@@ -86,7 +86,7 @@ export function RegisterPage() {
               type="text"
               className={`input ${errors.name ? 'border-red-400' : ''}`}
               value={formData.name}
-              onChange={(e: Event) => handleChange('name', (e.currentTarget as HTMLInputElement).value)}
+              onInput={(e: Event) => handleChange('name', (e.currentTarget as HTMLInputElement).value)}
               placeholder="Rahim Uddin"
               autoComplete="name"
               disabled={loading}
@@ -102,7 +102,7 @@ export function RegisterPage() {
               type="tel"
               className="input"
               value={formData.phone}
-              onChange={(e: Event) => handleChange('phone', (e.currentTarget as HTMLInputElement).value)}
+              onInput={(e: Event) => handleChange('phone', (e.currentTarget as HTMLInputElement).value)}
               placeholder="+880 1712 345678"
               autoComplete="tel"
               disabled={loading}
@@ -117,7 +117,7 @@ export function RegisterPage() {
             type="email"
             className={`input ${errors.email ? 'border-red-400' : ''}`}
             value={formData.email}
-            onChange={(e: Event) => handleChange('email', (e.currentTarget as HTMLInputElement).value)}
+            onInput={(e: Event) => handleChange('email', (e.currentTarget as HTMLInputElement).value)}
             placeholder="you@example.com"
             autoComplete="email"
             disabled={loading}
@@ -134,7 +134,7 @@ export function RegisterPage() {
               type="password"
               className={`input ${errors.password ? 'border-red-400' : ''}`}
               value={formData.password}
-              onChange={(e: Event) => handleChange('password', (e.currentTarget as HTMLInputElement).value)}
+              onInput={(e: Event) => handleChange('password', (e.currentTarget as HTMLInputElement).value)}
               placeholder="Min. 8 characters"
               autoComplete="new-password"
               disabled={loading}
@@ -150,7 +150,7 @@ export function RegisterPage() {
               type="password"
               className={`input ${errors.confirmPassword ? 'border-red-400' : ''}`}
               value={formData.confirmPassword}
-              onChange={(e: Event) => handleChange('confirmPassword', (e.currentTarget as HTMLInputElement).value)}
+              onInput={(e: Event) => handleChange('confirmPassword', (e.currentTarget as HTMLInputElement).value)}
               placeholder="Repeat password"
               autoComplete="new-password"
               disabled={loading}
@@ -167,7 +167,7 @@ export function RegisterPage() {
             type="text"
             className={`input ${errors.organizationName ? 'border-red-400' : ''}`}
             value={formData.organizationName}
-            onChange={(e: Event) => handleChange('organizationName', (e.currentTarget as HTMLInputElement).value)}
+            onInput={(e: Event) => handleChange('organizationName', (e.currentTarget as HTMLInputElement).value)}
             placeholder="e.g. Gulshan Properties"
             disabled={loading}
             aria-invalid={!!errors.organizationName}

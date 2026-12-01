@@ -1,206 +1,79 @@
-# Database Schema — Logical Specification
+# Database Schema (As-Built SQLite Specification)
 
-Adapt names and types to the actual database. All organization-owned records must be scoped to an organization.
+> Source of truth: `src/server/db/database.ts` (`runMigrations()`).
+> Engine: SQLite (`better-sqlite3`), `journal_mode = WAL`, `foreign_keys = ON`, `busy_timeout = 5000`.
 
-## Core entities
-### organizations
-- id
-- name
-- type (`individual_landlord`, `property_management_company`)
-- created_at, updated_at
+## 1. Entity-Relationship Graph
 
-### users
-- id
-- name
-- email/phone (unique as appropriate)
-- password_hash or external auth reference
-- created_at, updated_at
+```mermaid
+erDiagram
+  organizations ||--o{ organization_members : has
+  users ||--o{ organization_members : belongs_to
+  users ||--o{ sessions : holds
+  organizations ||--o{ sessions : scopes
 
-### organization_members
-- id
-- organization_id
-- user_id
-- role
-- status
-- unique(organization_id, user_id)
+  organizations ||--o{ property_owners : owns
+  property_owners ||--o{ properties : owns
+  organizations ||--o{ properties : scopes
+  properties ||--o{ buildings : contains
+  buildings ||--o{ floors : contains
+  floors ||--o{ rental_units : contains
 
-### property_owners
-- id
-- organization_id
-- name
-- phone
-- email (optional)
-- notes
-- created_at, updated_at
+  organizations ||--o{ tenants : manages
+  rental_units ||--o{ rental_agreements : leased_via
+  tenants ||--o{ rental_agreements : signs
 
-### properties
-- id
-- organization_id
-- owner_id
-- name
-- property_type (`residential`, `commercial`, `mixed`)
-- address
-- status
-- created_at, updated_at
+  rental_agreements ||--o{ rent_invoices : bills
+  tenants ||--o{ payments : pays
+  rent_invoices ||--o{ payments : settles
+  rent_invoices ||--o{ rent_reminders : reminds
+  tenants ||--o{ rent_reminders : receives
 
-### buildings
-- id
-- organization_id
-- property_id
-- name
-- address/notes (optional)
+  organizations ||--o{ expense_categories : defines
+  properties ||--o{ expenses : incurs
+  rental_units ||--o{ expenses : optional_unit
+  expense_categories ||--o{ expenses : classifies
 
-### floors
-- id
-- organization_id
-- building_id
-- floor_label
-- sort_order
+  organizations ||--o{ notifications : notifies
+  organizations ||--o{ audit_logs : audits
+```
 
-### rental_units
-- id
-- organization_id
-- floor_id
-- unit_number
-- unit_type
-- monthly_rent_paisa
-- security_deposit_paisa
-- occupancy_status
-- unique(floor_id, unit_number)
+## 2. Tables & Key Constraints (18 Tables)
 
-### tenants
-- id
-- organization_id
-- name
-- phone
-- email (optional)
-- optional identification reference only if genuinely needed
-- emergency_contact (optional)
-- status
-- created_at, updated_at
+### Auth & Tenancy
+- **`organizations`**: `id`, `name`, `type` (`individual_landlord` | `property_management_company`), `created_at`, `updated_at`
+- **`users`**: `id`, `name`, `email` (`UNIQUE`), `phone`, `password_hash`, `created_at`, `updated_at`
+- **`sessions`**: `id`, `user_id` (FK), `organization_id` (FK), `data` (JSON), `expires_at`, `created_at`
+- **`organization_members`**: `id`, `organization_id` (FK), `user_id` (FK), `role` (`admin` | `property_manager` | `accountant` | `staff` | `owner`), `status` (`active` | `invited` | `suspended`), `UNIQUE(organization_id, user_id)`
 
-### rental_agreements
-- id
-- organization_id
-- unit_id
-- tenant_id
-- start_date
-- end_date (nullable)
-- monthly_rent_paisa
-- security_deposit_paisa
-- rent_due_day
-- billing_day/convention
-- status
-- terms/notes
-- created_at, updated_at
+### Property Hierarchy (Org-Scoped)
+- **`property_owners`**: `id`, `organization_id`, `name`, `phone`, `email`, `notes`
+- **`properties`**: `id`, `organization_id`, `owner_id` (FK), `name`, `property_type` (`residential` | `commercial` | `mixed`), `address`, `status` (`active` | `inactive` | `under_construction`)
+- **`buildings`**: `id`, `organization_id`, `property_id` (FK), `name`, `address`, `notes`
+- **`floors`**: `id`, `organization_id`, `building_id` (FK), `floor_label`, `sort_order`
+- **`rental_units`**: `id`, `organization_id`, `floor_id` (FK), `unit_number`, `unit_type` (`apartment` | `office` | `shop` | `warehouse` | `other`), `monthly_rent_paisa`, `security_deposit_paisa`, `occupancy_status` (`vacant` | `occupied` | `maintenance`), `UNIQUE(floor_id, unit_number)`
 
-### rent_invoices
-- id
-- organization_id
-- agreement_id
-- billing_period_start
-- billing_period_end
-- issue_date
-- due_date
-- rent_amount_paisa
-- additional_charges_paisa
-- discount_paisa
-- total_paisa
-- status
-- unique(agreement_id, billing_period_start, billing_period_end)
+### Tenants, Agreements & Billing (Integer Paisa)
+- **`tenants`**: `id`, `organization_id`, `name`, `phone`, `email`, `id_reference`, `emergency_contact`, `status` (`active` | `inactive` | `moved_out`)
+- **`rental_agreements`**: `id`, `organization_id`, `unit_id` (FK), `tenant_id` (FK), `start_date`, `end_date`, `monthly_rent_paisa`, `security_deposit_paisa`, `rent_due_day` (1–31), `billing_day` (1–31), `status` (`active` | `expired` | `terminated` | `pending`), `terms`, `notes`
+  - Partial unique index: `idx_active_agreement_per_unit ON rental_agreements(unit_id) WHERE status = 'active'`
+- **`rent_invoices`**: `id`, `organization_id`, `agreement_id` (FK), `billing_period_start`, `billing_period_end`, `issue_date`, `due_date`, `rent_amount_paisa`, `additional_charges_paisa`, `discount_paisa`, `total_paisa`, `status` (`draft` | `issued` | `paid` | `partial` | `overdue` | `void`)
+  - Unique constraint: `UNIQUE(agreement_id, billing_period_start, billing_period_end)`
+- **`payments`**: `id`, `organization_id`, `tenant_id` (FK), `invoice_id` (FK nullable), `amount_paisa`, `payment_method` (`cash` | `bank` | `bkash` | `nagad` | `other`), `transaction_reference`, `idempotency_key`, `paid_at`, `status` (`posted` | `reversed`), `recorded_by` (FK `users`)
+  - Partial unique index: `idx_payments_idempotency ON payments(organization_id, idempotency_key) WHERE idempotency_key IS NOT NULL`
 
-### payments
-- id
-- organization_id
-- tenant_id
-- invoice_id (nullable only if explicitly supporting unallocated credit)
-- amount_paisa
-- payment_method (`cash`, `bank`, `bkash`, `nagad`, `other`)
-- transaction_reference
-- paid_at
-- status (`posted`, `reversed`)
-- recorded_by
-- created_at
+### Expenses, Reminders & Audit
+- **`expense_categories`**: `id`, `organization_id`, `name`, `UNIQUE(organization_id, name)` (10 default categories seeded per org)
+- **`expenses`**: `id`, `organization_id`, `property_id` (FK), `unit_id` (FK nullable), `category_id` (FK), `amount_paisa`, `expense_date`, `description`, `receipt_reference`, `status` (`recorded` | `voided`), `recorded_by` (FK `users`)
+- **`rent_reminders`** (P1): `id`, `organization_id`, `invoice_id` (FK), `tenant_id` (FK), `channel` (`'whatsapp'`), `language` (`'en' | 'bn'`), `phone_normalized`, `message_text`, `status` (`'opened_whatsapp'`), `initiated_by` (FK `users`), `created_at`
+- **`notifications`**: `id`, `organization_id`, `recipient_user_id` (FK nullable), `type`, `title`, `body`, `read_at`, `created_at`
+- **`audit_logs`**: `id`, `organization_id`, `actor_user_id` (FK), `entity_type`, `entity_id`, `action`, `before_json`, `after_json`, `created_at`
 
-### expenses
-- id
-- organization_id
-- property_id
-- unit_id (nullable)
-- category_id
-- amount_paisa
-- expense_date
-- description
-- receipt_reference (optional)
-- status
-- recorded_by
-- created_at
+## 3. Financial & Isolation Invariants
 
-### expense_categories
-- id
-- organization_id (or globally seeded category if intentionally shared)
-- name
-
-### notifications
-- id
-- organization_id
-- recipient_user_id (nullable)
-- type
-- title
-- body
-- read_at
-- created_at
-
-This table is for in-app user notifications. Do not overload it for tenant rent reminders.
-
-### rent_reminders
-- id
-- organization_id
-- tenant_id
-- invoice_id
-- channel (`whatsapp`; future `sms` only after provider integration)
-- status (`opened_whatsapp` for the P1 MVP)
-- message_language (`bn` or `en`, nullable if not recorded)
-- initiated_by (user id)
-- created_at (timestamp of the reminder action)
-
-Rules:
-- Foreign keys to organization, tenant, invoice and initiating user.
-- `tenant_id` must match the tenant on the invoice's agreement.
-- `invoice_id` and `tenant_id` must belong to the same organization as `organization_id`.
-- Do not insert a reminder for an invoice with no outstanding balance at the time of the action.
-- For the P1 MVP, enforce `channel = 'whatsapp'` and `status = 'opened_whatsapp'`.
-- Do not add `sent` or `delivered` states until a real provider can confirm them. Future provider states require a migration and documented semantics.
-- Do not create SMS reminder rows in P1 because the SMS option is disabled and has no provider. Add SMS only with a future provider integration.
-- Do not store the full edited message body or unnecessary personal data by default.
-
-### audit_logs
-- id
-- organization_id
-- actor_user_id
-- entity_type
-- entity_id
-- action
-- before_json/after_json (avoid sensitive data)
-- created_at
-
-## Required constraints and indexes
-- Foreign keys for all relationships.
-- Index organization_id on organization-scoped tables.
-- Index invoice due_date/status and tenant_id.
-- Index payments invoice_id/status/paid_at.
-- Index rent_reminders organization_id, invoice_id, tenant_id and created_at.
-- Unique monthly invoice per agreement and billing period.
-- Validate property owner belongs to the same organization as property.
-- Validate every linked entity belongs to the same organization.
-- Prevent two active agreements occupying the same unit at the same time.
-- Use transactions for changes spanning multiple records.
-- Enforce reminder eligibility from the invoice's persisted status and posted-payment balance, not from client input.
-
-## Financial balance
-`paid_paisa = sum(amount_paisa for posted payments allocated to invoice)`
-`outstanding_paisa = total_paisa - paid_paisa`
-
-If overpayments are supported, model tenant credit explicitly; do not allow accidental negative invoice balances.
-
-Rent reminders must display this same `outstanding_paisa` and must not introduce a second balance formula. Reversed payments are excluded from `paid_paisa`. Reminder history is not a financial record and must not change invoice status or payment totals.
+1. **Authoritative Balance:**
+   `paid_paisa = SUM(payments.amount_paisa WHERE invoice_id = ? AND status = 'posted')`
+   `outstanding_paisa = rent_invoices.total_paisa - paid_paisa`
+2. **No Hard Financial Deletes:** Invoices are marked `void`; payments are marked `reversed`; expenses are marked `voided`—each logged to `audit_logs`.
+3. **Strict Org Scoping:** Every query filters by authenticated `user.organization_id` and verifies cross-entity ownership (e.g. `property.owner_id`, `agreement.unit_id`, `invoice.agreement_id`) within the same organization.
+4. **Reminder Isolation:** `rent_reminders` only accepts `channel = 'whatsapp'` and `status = 'opened_whatsapp'`, never modifies invoice balances or statuses, and excludes `paid` / `void` / `draft` invoices.

@@ -3,44 +3,70 @@
 ## Live Demo
 **Production:** https://rentex.fly.dev/
 
+## CI/CD Pipeline (`.github/workflows/`)
+
+```mermaid
+flowchart LR
+  Code["Push / PR (rentex, main)"] --> CI["ci.yml<br/>typecheck + lint + 51 tests + build"]
+  CI --> Smoke["Prod boot + seed + API login smoke"]
+  Smoke --> Docker["Docker build verification"]
+  PushRentex["Push to rentex (code changes)"] --> Gate["deploy.yml<br/>npm run check"]
+  Gate --> FlyDeploy["flyctl deploy --remote-only --app rentex"]
+  FlyDeploy --> Verify["Verify /health & /login on rentex.fly.dev"]
+```
+
+### Enable Automated Fly.io Deploys
+Create a Fly deploy token and store it in GitHub Actions secrets once:
+```bash
+flyctl tokens create deploy -a rentex | gh secret set FLY_API_TOKEN
+```
+Manual deploy from GitHub Actions supports a `seed_demo` boolean input (`workflow_dispatch`) to seed `/data/rentex.db` idempotently.
+
+---
+
 ## Runtime & Stack
-- **Runtime:** Node.js (v20+ / tested on v26.7.0)
+- **Runtime:** Node.js 20 (`Dockerfile` uses `node:20` Debian glibc for `better-sqlite3@^11.10.0`)
 - **Server:** Fastify 4 compiled from `src/server/` to `dist/server/server/index.js`
 - **Client:** Vite + Preact SPA compiled to `dist/client/` and served by `@fastify/static` when `NODE_ENV=production`
-- **Database:** SQLite (`better-sqlite3`, WAL mode, `foreign_keys = ON`), default path `<project-root>/data/rentex.db` (overridable via `DATABASE_PATH`)
+- **Database:** SQLite (`better-sqlite3`, WAL mode, `foreign_keys = ON`), default `<project-root>/data/rentex.db` (Fly.io `/data/rentex.db` via `DATABASE_PATH`)
 
 ## Environment Variables (`.env.example`)
-- `PORT` (default `6757`) — HTTP port Fastify binds to
-- `HOST` (default `0.0.0.0`) — Network bind address
-- `NODE_ENV` (`development` | `production`) — Serves `dist/client` in production
-- `CLIENT_URL` (default `http://localhost:5678`) — Allowed CORS origin in development
-- `COOKIE_SECRET` — Cookie signing secret (**required** at startup when `NODE_ENV=production`; server throws if unset)
-- `COOKIE_SECURE` (`false` for local HTTP, `true` behind HTTPS reverse proxy) — Controls `Secure` attribute on session cookie
-- `DATABASE_PATH` (default `./data/rentex.db`) — SQLite database file path
-- `VITE_DEMO_MODE` (`false` by default) — Build-time Vite flag; set to `true` only for demo builds that should display the **Fill Demo** login shortcut
+- `PORT` (default `6757`; `8080` on Fly.io)
+- `HOST` (default `0.0.0.0`)
+- `NODE_ENV` (`development` | `production`)
+- `CLIENT_URL` (default `http://localhost:5678`) — CORS origin in development
+- `COOKIE_SECRET` — Cookie signing secret (**required** at startup when `NODE_ENV=production`)
+- `COOKIE_SECURE` (`false` local HTTP, `true` behind HTTPS)
+- `DATABASE_PATH` (default `./data/rentex.db`)
+- `VITE_DEMO_MODE` (`false` in `.env.example`; `ARG VITE_DEMO_MODE=true` in `Dockerfile` builder stage to show **Fill** on `/login`)
 
-WhatsApp Click-to-Chat requires **zero** server credentials: the browser opens `https://wa.me/8801XXXXXXXXX?text=...`. The disabled SMS "Coming Soon" option uses no provider keys.
+WhatsApp Click-to-Chat requires zero server credentials (`https://wa.me/8801XXXXXXXXX?text=...`). Disabled SMS `"Coming Soon"` uses no provider keys.
 
-## Build & Start Commands
+---
+
+## Build, Smoke & Verification Commands
 
 ```bash
 npm ci
 npm run db:migrate
-npm run build
-# Note: npm start does not auto-load .env; export vars in shell or use: node --env-file-if-exists=.env dist/server/server/index.js
+npm run check          # typecheck + lint + 51 vitest tests + Vite/TS build
 NODE_ENV=production COOKIE_SECRET="<your-strong-random-secret>" npm start
 ```
 
 Verify health endpoint:
 ```bash
-curl http://127.0.0.1:6757/health
+curl -fsS http://127.0.0.1:6757/health
 ```
 
 ## Database Migration, Backup & Demo Reset
 
 - **Apply schema migrations:** `npm run db:migrate`
-- **Seed demo portfolio (only if `demo@rentex.app` absent):** `npm run db:seed`
-- **Clean demo reset (replaces demo DB from scratch):**
+- **Seed local demo portfolio (idempotent):** `npm run db:seed`
+- **Seed live Fly.io volume (idempotent):**
+  ```bash
+  flyctl ssh console -a rentex -C "node /app/dist/server/server/db/seed.js"
+  ```
+- **Clean local demo reset:**
   ```bash
   rm -f data/rentex.db data/rentex.db-wal data/rentex.db-shm
   npm run db:reset
@@ -49,80 +75,20 @@ curl http://127.0.0.1:6757/health
   ```bash
   sqlite3 data/rentex.db ".backup './data/rentex-backup.db'"
   ```
-- **Restore backup (stop server first):**
-  ```bash
-  cp ./data/rentex-backup.db ./data/rentex.db
-  ```
+
+---
+
+## Fly.io Configuration (`fly.toml`)
+- App: `rentex`, Region: `sin` (Singapore), VM: `shared-cpu-1x` (`256mb`), Volume: `rentex_data` (`1GB` at `/data`), `auto_stop_machines = true`, `min_machines_running = 0`.
+- Secrets configured on Fly.io: `COOKIE_SECRET`, `COOKIE_SECURE=true`.
 
 ## Pre-Deployment Checklist
-- [x] Production build succeeds (`npm run build`).
-- [x] Production start & `/health`, `/`, `/api/auth/login`, `/api/dashboard/metrics` verified (`NODE_ENV=production npm start`).
-- [x] Database migrations and clean demo seed verified (`npm run db:reset`).
-- [x] Automated unit + HTTP API integration tests pass (`npm test` — 42/42).
-- [x] TypeScript (`npm run typecheck`) and ESLint (`npm run lint`) pass with 0 errors.
-- [x] SMS remains disabled as "Coming Soon" and reminder status records `opened_whatsapp` only.
-- [ ] Configure real production `COOKIE_SECRET` and `COOKIE_SECURE=true` behind HTTPS before public internet deployment.
+- [x] `npm run check` passes (`typecheck`, `lint` 0 errors, `vitest` 51/51, `build`).
+- [x] Production start & `/health`, `/login`, `/api/auth/login`, `/api/dashboard/combined` verified.
+- [x] Production `COOKIE_SECRET` and `COOKIE_SECURE=true` set on Fly.io.
+- [x] Persistent volume `rentex_data` created at `/data` and seeded (`demo@rentex.app`).
+- [x] CI/CD workflows configured in `.github/workflows/{ci,deploy}.yml`.
+- [ ] Add `FLY_API_TOKEN` repository secret in GitHub to enable automatic CD deploys on push.
 
 ## Rollback
-Stop the Node process, restore the pre-release SQLite backup created via `sqlite3 ... ".backup"`, check out the previous Git commit, run `npm ci && npm run build`, and restart `NODE_ENV=production npm start`. Never delete or truncate financial tables (`rent_invoices`, `payments`, `expenses`, `audit_logs`) during rollback.
-
-## Fly.io Deployment (Free Tier)
-
-RenTEX is deployed on Fly.io free tier with the following configuration:
-
-### Live URL
-https://rentex.fly.dev/
-
-### Fly.io Config (`fly.toml`)
-```toml
-app = "rentex"
-primary_region = "sin"  # Singapore - closest to Bangladesh
-
-[build]
-  dockerfile = "Dockerfile"
-
-[http_service]
-  internal_port = 8080
-  force_https = true
-  auto_stop_machines = true
-  auto_start_machines = true
-  min_machines_running = 0
-
-[[vm]]
-  memory = "256mb"
-  cpu_kind = "shared"
-  cpus = 1
-
-[mounts]
-  source = "rentex_data"
-  destination = "/data"
-
-[env]
-  NODE_ENV = "production"
-  HOST = "0.0.0.0"
-  PORT = "8080"
-  DATABASE_PATH = "/data/rentex.db"
-```
-
-### Required Secrets
-```bash
-flyctl secrets set COOKIE_SECRET="$(openssl rand -base64 32)" COOKIE_SECURE=true
-```
-
-### Volume (Persistent SQLite)
-```bash
-flyctl volumes create rentex_data --size 1 --region sin
-```
-
-### Free Tier Compliance
-- 1 shared CPU, 256MB RAM
-- 1GB persistent volume
-- 160GB monthly outbound bandwidth
-- Auto-stop/start enabled (`min_machines_running = 0`)
-- No dedicated IPv4 (shared)
-
-### Build Notes
-- Uses `node:20` (Debian Bookworm, glibc) — Alpine musl caused SIGSEGV with better-sqlite3
-- `better-sqlite3@^11.10.0` — v13+ requires Node ≥22
-- Native modules rebuilt in runtime stage via `npm install --omit=dev`
-- `npm install` (not `npm ci`) for lock file flexibility across Node versions
+Create/restore a SQLite backup (`sqlite3 ... ".backup"`), redeploy the previous working commit (`git checkout <sha> && flyctl deploy --remote-only`), and verify `/health` + `/login`. Never delete or truncate financial tables (`rent_invoices`, `payments`, `expenses`, `audit_logs`) during rollback.

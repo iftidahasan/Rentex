@@ -3,7 +3,7 @@
  * Provides offline viewing capability for cached pages
  */
 
-const CACHE_NAME = 'rentex-v1';
+const CACHE_NAME = 'rentex-v2';
 const STATIC_ASSETS = [
   '/',
   '/index.html',

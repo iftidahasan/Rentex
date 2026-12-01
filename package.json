@@ -7,6 +7,7 @@
     "dev:server": "PORT=6757 tsx watch src/server/index.ts",
     "dev:client": "PORT=5678 vite",
     "build": "npm run build:client && npm run build:server",
+    "check": "npm run typecheck && npm run lint && npm test && npm run build",
     "build:client": "vite build",
     "build:server": "tsc -p tsconfig.server.json",
     "start": "node dist/server/server/index.js",

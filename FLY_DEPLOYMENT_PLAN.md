@@ -2,6 +2,7 @@
 
 ## Live Demo
 **Production:** https://rentex.fly.dev/
+**Automated CI/CD & Ops Guide:** See `.github/workflows/{ci,deploy}.yml` and `DEPLOY.md`.
 
 ## Goal
 Deploy RenTEX (Fastify + SQLite + Preact) on Fly.io **permanently within free tier limits**:

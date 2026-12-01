@@ -60,7 +60,10 @@ export function LoginPage() {
             type="email"
             className={`input ${errors.email ? 'border-red-400 focus:border-red-500 focus:ring-red-500/15' : ''}`}
             value={email}
-            onChange={(e: Event) => setEmail((e.currentTarget as HTMLInputElement).value)}
+            onInput={(e: Event) => {
+              setEmail((e.currentTarget as HTMLInputElement).value);
+              if (errors.email) setErrors((prev) => ({ ...prev, email: '' }));
+            }}
             placeholder="you@example.com"
             autoComplete="email"
             disabled={loading}
@@ -80,7 +83,10 @@ export function LoginPage() {
               type={showPassword ? 'text' : 'password'}
               className={`input pr-10 ${errors.password ? 'border-red-400 focus:border-red-500 focus:ring-red-500/15' : ''}`}
               value={password}
-              onChange={(e: Event) => setPassword((e.currentTarget as HTMLInputElement).value)}
+              onInput={(e: Event) => {
+                setPassword((e.currentTarget as HTMLInputElement).value);
+                if (errors.password) setErrors((prev) => ({ ...prev, password: '' }));
+              }}
               placeholder="Enter your password"
               autoComplete="current-password"
               disabled={loading}

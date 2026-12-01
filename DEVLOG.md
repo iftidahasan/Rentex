@@ -550,3 +550,42 @@ Record dated, factual progress. Include files changed, tests run, outcomes and b
 - **Tests/checks:** `npm run build` ✅, `npm run typecheck` ✅, `npm run lint` ✅ (0 errors, 84 pre-existing warnings), `npm test` ✅ 51/51
 - **Files created:** `Dockerfile`, `fly.toml`, `.dockerignore`
 - **Next:** Human runs `flyctl` install, `fly auth login`, `fly launch --no-deploy`, `fly volumes create rentex_data --size 1`, `fly deploy`
+
+### 2026-12-02 — Fly.io Deployment Complete
+- **Completed:**
+  - Deployed RenTEX on Fly.io free tier (256MB shared CPU, 1GB volume, Singapore region)
+  - Fixed better-sqlite3 SIGSEGV crashes by:
+    - Switching from `node:20-alpine` (musl) to `node:20` (Debian glibc)
+    - Downgrading better-sqlite3 from ^13.2.0 to ^11.10.0 (Node 20 compatible)
+    - Rebuilding native modules in runtime stage via `npm install --omit=dev`
+    - Using `npm install` instead of `npm ci` for lock file flexibility
+  - Created persistent volume `rentex_data` at `/data` for SQLite
+  - Configured auto-stop/start for free tier compliance
+  - Set production secrets: COOKIE_SECRET, COOKIE_SECURE=true
+- **Tests/checks:** Health endpoint ✅, SPA loads ✅, API responds ✅
+- **Files:** `Dockerfile`, `fly.toml`, `.dockerignore`, `package.json` (better-sqlite3 version)
+- **Result:** App running at https://rentex.fly.dev/
+
+### 2026-12-02 — Fly.io Demo Login Fix & Database Seed
+- **Completed:**
+  - Diagnosed Fly.io login failure: `/data/rentex.db` on `rentex` volume had 0 users/organizations (migrations ran on boot without `seed.js`), and `Dockerfile` built Vite without `VITE_DEMO_MODE=true`.
+  - Enabled `ARG VITE_DEMO_MODE=true` / `ENV VITE_DEMO_MODE=${VITE_DEMO_MODE}` in `Dockerfile` builder stage so `/login` exposes the Demo workspace (`demo@rentex.app` / `demo123` + `Fill` button).
+  - Switched `onChange` to `onInput` on `src/client/pages/LoginPage.tsx` and `src/client/pages/RegisterPage.tsx` so typing + pressing `Enter` works cleanly in Preact core without requiring blur first.
+  - Bumped PWA service worker cache name to `rentex-v2` in `public/sw.js`.
+  - Deployed updated image via `flyctl deploy -a rentex` and seeded `/data/rentex.db` via `flyctl ssh console -a rentex -C "node /app/dist/server/server/db/seed.js"`.
+- **Tests/checks:** `npm run typecheck` ✅, `npm run lint` ✅ (0 errors, 84 pre-existing warnings), `npm test` ✅ (51/51), `VITE_DEMO_MODE=true npm run build` ✅, live `https://rentex.fly.dev/` API login + `/api/auth/me` + `/api/dashboard/combined` ✅, headless Chromium `/login` Fill + dashboard load ✅.
+- **Files changed:** `Dockerfile`, `src/client/pages/LoginPage.tsx`, `src/client/pages/RegisterPage.tsx`, `public/sw.js`, `DEVLOG.md`.
+- **Risks/notes:** Returning browsers with cached `rentex-v1` SW may need one refresh after SW activation to pick up the `Fill` button UI.
+
+### 2026-12-02 — GitHub Actions CI/CD Pipeline & Token-Efficient Architecture Docs
+- **Completed:**
+  - Added `.github/workflows/ci.yml` (Node 20 `typecheck`, `lint`, `vitest`, `VITE_DEMO_MODE=true` build, isolated production boot + seed + API login smoke test, and Docker Buildx validation) and `.github/workflows/deploy.yml` (pre-deploy `npm run check` gate, Fly.io deploy via `FLY_API_TOKEN`, optional `seed_demo` dispatch input, live `/health` + `/login` check).
+  - Added `"check": "npm run typecheck && npm run lint && npm test && npm run build"` to `package.json` and excluded `.github` in `.dockerignore`.
+  - Created `docs/AI_MAP.md` (single-read ~130-line AI codebase atlas with Mermaid system & domain-flow graphs, exact `file:line` route/page/shared tables, and verification commands).
+  - Updated `README.md`, `docs/TECHNICAL_ARCHITECTURE.md`, `docs/DATABASE_SCHEMA.md`, `DEPLOY.md`, and `FLY_DEPLOYMENT_PLAN.md` with Mermaid architecture/sequence/ER/CI-CD diagrams and as-built routes, 18 SQLite tables, and accurate test counts (51/51).
+  - Updated `AGENTS.md`, `AGENTS.compact.md`, `CLAUDE.md`, and `docs/AGENT_TOOLING.md` to route AI agents through `docs/AI_MAP.md` first and avoid reading heavy historical files (`DEVLOG.md`, `AUDIT/*`, `UI_UX_*.md`, `IMPLEMENTATION_READINESS_AUDIT.md`).
+  - Refreshed local code graph via `graphify update .` (106/106 files, 1328 nodes, 2303 edges).
+- **Tests/checks:** YAML syntax validation ✅, `VITE_DEMO_MODE=true npm run check` ✅ (`typecheck`, `lint` 0 errors, `vitest` 51/51, `build`), local production boot + seed + `/health` + `/login` + `/api/auth/login` + `/api/dashboard/combined` smoke test ✅ (`SMOKE_TEST_OK`).
+- **Next:** Set `FLY_API_TOKEN` secret in GitHub (`flyctl tokens create deploy -a rentex | gh secret set FLY_API_TOKEN`) and push `rentex` to trigger CI/CD.
+
+

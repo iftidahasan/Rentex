@@ -12,10 +12,11 @@ Build a reliable, demonstrable RenTEX MVP for the December 1, 2026, 8:00 PM Bang
 6. Before parallel work, agree on database schema, API contracts and file ownership.
 
 ## Agent tooling (use before broad reading)
+- **Codebase Atlas (`docs/AI_MAP.md`)** — read this 1 compact file first for Mermaid architecture/domain graphs and exact `file:line` anchors across routes, pages, shared utilities, and DB tables.
 - **Graphify** — persistent local code graph (`graphify-out/`), zero model tokens. Prefer `graphify query "..."`, `graphify path "A" "B"`, `graphify explain "X"` over repo-wide grep; refresh with `graphify update .`. If `graphify-out/GRAPH_REPORT.md` exists, read it first.
 - **Context7** — live library/framework docs via MCP. Resolve the library id, fetch one focused topic, then code. Use before guessing Fastify, Preact, Zod, Tailwind, date-fns-tz or better-sqlite3 APIs.
 - **Claude-Mem** — persistent session memory via MCP. Search with `search` → `timeline` → `get_observations`; treat results as hints and verify against code, git and tests.
-- **Token budget** — targeted `grep` + ranged `read`; never full-read `DEVLOG.md` (use `tail`/`grep`), `package-lock.json`, `dist/`, `test-results/`, `screenshots/`.
+- **Token budget** — targeted `grep` + ranged `read`; never full-read `DEVLOG.md` (72 KB, use `tail`/`grep`), `docs/IMPLEMENTATION_READINESS_AUDIT.md`, `UI_UX_*.md`, `AUDIT/*`, `package-lock.json`, `dist/`, `test-results/`, `screenshots/`.
 - Compact rule set for small contexts: `AGENTS.compact.md`. Full tool usage: `docs/AGENT_TOOLING.md`.
 
 ## Product requirements
@@ -79,7 +80,7 @@ P0 is mandatory. P1 is limited to the documented WhatsApp Click-to-Chat reminder
 If time is short, reduce polish and secondary features, not correctness of rent/payment calculations or tenant/property isolation.
 
 ## Before finishing any task
-1. Run relevant tests and type/lint/build checks available in the repository.
+1. Run `npm run check` (`typecheck` + `lint` + `vitest` + `build`). CI workflows: `.github/workflows/{ci,deploy}.yml`.
 2. Inspect `git diff`.
 3. Update `DEVLOG.md`.
 4. Report completed work, tests run, known issues and next blocker.
