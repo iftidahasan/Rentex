@@ -41,7 +41,20 @@ interface SkeletonProps {
 }
 
 export function Skeleton({ className = '', style }: SkeletonProps) {
-  return <div className={`animate-pulse bg-gray-200 dark:bg-gray-700 rounded ${className}`} style={style} aria-hidden="true" />;
+  return <div className={`animate-pulse rounded bg-ink-200 dark:bg-ink-700 ${className}`} style={style} aria-hidden="true" />;
+}
+
+export function ModalSkeleton({ rows = 4 }: { rows?: number }) {
+  return (
+    <div className="space-y-4 py-4" aria-busy="true" aria-label="Loading details">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {Array.from({ length: rows }).map((_, i) => (
+          <Skeleton key={i} className="h-10 w-full rounded-lg" />
+        ))}
+      </div>
+      <Skeleton className="h-24 w-full rounded-lg" />
+    </div>
+  );
 }
 
 export function SkeletonText({ lines = 1, className = '' }: { lines?: number; className?: string }) {

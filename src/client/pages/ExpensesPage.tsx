@@ -240,7 +240,7 @@ export function ExpensesPage() {
 
       {/* Filters */}
       <div className="toolbar">
-        <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid min-w-0 flex-1 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="form-group min-w-0">
             <label htmlFor="propertyId" className="label">Property</label>
             <select id="propertyId" className="input" value={filters.propertyId} onChange={(e: Event) => updateFilters({ propertyId: (e.currentTarget as HTMLSelectElement).value })}>
@@ -264,7 +264,7 @@ export function ExpensesPage() {
             <input id="endDate" type="date" className="input" value={filters.endDate} onChange={(e: Event) => updateFilters({ endDate: (e.currentTarget as HTMLInputElement).value })} />
           </div>
         </div>
-        <div className="flex items-center justify-end gap-2 pb-1.5 pl-1 text-[12px] text-ink-500 dark:text-ink-400">
+        <div className="flex flex-shrink-0 items-center justify-end gap-2 whitespace-nowrap pb-1.5 pl-1 text-[12px] text-ink-500 dark:text-ink-400">
           {refreshing ? <InlineRefreshing /> : initialLoading ? 'Loading…' : `${pagination.total} expense${pagination.total === 1 ? '' : 's'}`}
         </div>
       </div>
@@ -453,7 +453,7 @@ export function ExpensesPage() {
             <label htmlFor="description" className="label">Description *</label>
             <textarea id="description" className="input" rows={3} value={expenseForm.description} onChange={(e: Event) => setExpenseForm({ ...expenseForm, description: (e.currentTarget as HTMLTextAreaElement).value })} placeholder="Description of expense..." required />
           </div>
-          <div className="flex justify-end gap-3 pt-4">
+          <div className="form-actions">
             <button type="button" onClick={() => setShowModal(false)} className="btn-secondary">Cancel</button>
             <button type="submit" className="btn-primary">{editingExpense ? 'Update' : 'Record'}</button>
           </div>
@@ -477,9 +477,9 @@ export function ExpensesPage() {
               ))}
             </ul>
           </div>
-          <div className="flex justify-end gap-3 pt-4">
-            <button onClick={() => setShowCategoryModal(false)} className="btn-secondary">Close</button>
-            <button onClick={handleCreateCategory} className="btn-primary" disabled={!categoryName.trim()}>Add Category</button>
+          <div className="form-actions">
+            <button type="button" onClick={() => setShowCategoryModal(false)} className="btn-secondary">Close</button>
+            <button type="button" onClick={handleCreateCategory} className="btn-primary" disabled={!categoryName.trim()}>Add Category</button>
           </div>
         </div>
       </Modal>

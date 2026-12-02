@@ -235,7 +235,7 @@ export function PaymentsPage() {
 
       {/* Filters */}
       <div className="toolbar">
-        <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid min-w-0 flex-1 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="form-group mb-0 min-w-0">
             <label htmlFor="filterTenantId" className="label">Tenant</label>
             <select id="filterTenantId" className="input" value={filters.tenantId} onChange={(e: Event) => updateFilters({ tenantId: (e.currentTarget as HTMLSelectElement).value })}>
@@ -260,7 +260,7 @@ export function PaymentsPage() {
             <input id="filterEndDate" type="date" className="input" value={filters.endDate} onChange={(e: Event) => updateFilters({ endDate: (e.currentTarget as HTMLInputElement).value })} />
           </div>
         </div>
-        <div className="flex items-center justify-end gap-2 pb-1.5 pl-1 text-[12px] text-ink-500 dark:text-ink-400">
+        <div className="flex flex-shrink-0 items-center justify-end gap-2 whitespace-nowrap pb-1.5 pl-1 text-[12px] text-ink-500 dark:text-ink-400">
           {refreshing ? <InlineRefreshing /> : initialLoading ? 'Loading…' : `${pagination.total} payment${pagination.total === 1 ? '' : 's'}`}
         </div>
       </div>

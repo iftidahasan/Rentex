@@ -1,9 +1,9 @@
-import { useState, useEffect, useCallback, useRef } from 'preact/hooks';
+import { useState, useEffect, useRef } from 'preact/hooks';
 import { ComponentChildren } from 'preact';
 import { tenantApi, unitApi } from '../utils/api';
 import { formatCurrency, getCurrentDateInDhaka, takaInputToPaisa } from '../../shared/utils';
 import { showToast } from './Toaster';
-import { Modal, FormField, FormGrid, FormSection, FormActions, Input, Select, Textarea, RadioGroup } from './Modal';
+import { Modal, FormField, FormGrid, FormSection, FormActions, Input, Select, Textarea } from './Modal';
 
 interface WizardProps {
   isOpen: boolean;
@@ -104,7 +104,6 @@ const initialData: WizardData = {
 export function TenantOnboardingWizard({ isOpen, onClose, onSuccess, prefillUnitId }: WizardProps) {
   const [step, setStep] = useState<WizardStep>('tenant');
   const [data, setData] = useState<WizardData>(initialData);
-  const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [searchDebounce, setSearchDebounce] = useState('');
   const searchRequestId = useRef(0);
@@ -254,7 +253,6 @@ export function TenantOnboardingWizard({ isOpen, onClose, onSuccess, prefillUnit
 
     setSubmitting(true);
     try {
-      const selectedUnit = getSelectedUnit();
       const res = await tenantApi.onboard({
         tenantId: data.useExistingTenant ? data.tenantId : undefined,
         tenant: data.useExistingTenant ? undefined : {
@@ -295,7 +293,6 @@ export function TenantOnboardingWizard({ isOpen, onClose, onSuccess, prefillUnit
 
   const currentStepIndex = STEPS.findIndex(s => s.key === step);
   const canGoNext = currentStepIndex < STEPS.length - 1;
-  const isLastStep = step === 'review';
   const selectedUnit = getSelectedUnit();
 
   return (
@@ -309,22 +306,22 @@ export function TenantOnboardingWizard({ isOpen, onClose, onSuccess, prefillUnit
       <div className="space-y-6">
         {/* Progress Steps */}
         <div className="wizard-progress mb-6">
-          <div className="flex items-center justify-between">
+          <div className="flex items-start justify-between">
             {STEPS.map((s, i) => (
-              <div key={s.key} className="flex flex-col items-center flex-1 relative">
+              <div key={s.key} className="relative flex flex-1 flex-col items-center">
                 {i > 0 && (
-                  <div className="absolute top-5 left-0 w-full h-1 -z-10" style={{ left: '-50%' }}>
+                  <div className="pointer-events-none absolute top-4 h-0.5 w-full sm:top-5" style={{ left: '-50%' }} aria-hidden="true">
                     <div className={`h-full rounded ${i <= currentStepIndex ? 'bg-brand-600' : 'bg-ink-200 dark:bg-ink-700'}`} />
                   </div>
                 )}
-                <div className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-medium transition-all ${
+                <div className={`relative z-10 flex h-8 w-8 items-center justify-center rounded-full text-sm font-medium transition-all sm:h-10 sm:w-10 ${
                   i < currentStepIndex ? 'bg-brand-600 text-white' :
                   i === currentStepIndex ? 'bg-brand-600 text-white ring-4 ring-brand-600/20' :
                   'bg-ink-100 text-ink-400 dark:bg-ink-800 dark:text-ink-500'
                 }`}>
-                  {i < currentStepIndex ? <CheckIcon className="h-5 w-5" /> : s.icon}
+                  {i < currentStepIndex ? <CheckIcon className="h-4 w-4 sm:h-5 sm:w-5" /> : s.icon}
                 </div>
-                <span className={`mt-2 text-xs text-center font-medium ${i <= currentStepIndex ? 'text-ink-900 dark:text-white' : 'text-ink-400 dark:text-ink-500'}`}>
+                <span className={`mt-2 text-center text-[11px] font-medium sm:text-xs ${i <= currentStepIndex ? 'text-ink-900 dark:text-white' : 'text-ink-400 dark:text-ink-500'}`}>
                   {s.label}
                 </span>
               </div>
@@ -389,24 +386,24 @@ export function TenantOnboardingWizard({ isOpen, onClose, onSuccess, prefillUnit
                   ) : (
                     <div className="space-y-4">
                       <FormGrid columns={2}>
-                        <FormField label="Full Name" required>
+                        <FormField label="Full Name" required error={data.errors['newTenant.name']}>
                           <Input
                             value={data.newTenant.name}
+                            error={!!data.errors['newTenant.name']}
                             onChange={(e: Event) => updateField('newTenant', { ...data.newTenant, name: (e.currentTarget as HTMLInputElement).value })}
                             placeholder="Ahmed Ali"
                             required
                           />
-                          {data.errors['newTenant.name'] && <p className="form-error">{data.errors['newTenant.name']}</p>}
                         </FormField>
-                        <FormField label="Phone" required hint="Bangladesh format: +8801XXXXXXXXX or 01XXXXXXXXX">
+                        <FormField label="Phone" required hint="Bangladesh format: +8801XXXXXXXXX or 01XXXXXXXXX" error={data.errors['newTenant.phone']}>
                           <Input
                             type="tel"
                             value={data.newTenant.phone}
+                            error={!!data.errors['newTenant.phone']}
                             onChange={(e: Event) => updateField('newTenant', { ...data.newTenant, phone: (e.currentTarget as HTMLInputElement).value })}
                             placeholder="+8801712345678"
                             required
                           />
-                          {data.errors['newTenant.phone'] && <p className="form-error">{data.errors['newTenant.phone']}</p>}
                         </FormField>
                       </FormGrid>
                       <FormField label="Email">
@@ -488,14 +485,14 @@ export function TenantOnboardingWizard({ isOpen, onClose, onSuccess, prefillUnit
                 </p>
 
                 <FormGrid columns={2}>
-                  <FormField label="Start Date" required>
+                  <FormField label="Start Date" required error={data.errors.startDate}>
                     <Input
                       type="date"
                       value={data.startDate}
+                      error={!!data.errors.startDate}
                       onChange={(e: Event) => updateField('startDate', (e.currentTarget as HTMLInputElement).value)}
                       required
                     />
-                    {data.errors.startDate && <p className="form-error">{data.errors.startDate}</p>}
                   </FormField>
                   <FormField label="End Date (optional)">
                     <Input
@@ -507,17 +504,17 @@ export function TenantOnboardingWizard({ isOpen, onClose, onSuccess, prefillUnit
                 </FormGrid>
 
                 <FormGrid columns={2}>
-                  <FormField label="Monthly Rent (৳)" required>
+                  <FormField label="Monthly Rent (৳)" required error={data.errors.monthlyRentPaisa}>
                     <Input
                       type="number"
                       value={data.monthlyRentPaisa / 100}
+                      error={!!data.errors.monthlyRentPaisa}
                       onChange={(e: Event) => updateField('monthlyRentPaisa', takaInputToPaisa((e.currentTarget as HTMLInputElement).value))}
                       placeholder="25000"
                       required
                       min="0"
                       step="1"
                     />
-                    {data.errors.monthlyRentPaisa && <p className="form-error">{data.errors.monthlyRentPaisa}</p>}
                   </FormField>
                   <FormField label="Security Deposit (৳)">
                     <Input
@@ -532,27 +529,27 @@ export function TenantOnboardingWizard({ isOpen, onClose, onSuccess, prefillUnit
                 </FormGrid>
 
                 <FormGrid columns={2}>
-                  <FormField label="Rent Due Day" required>
+                  <FormField label="Rent Due Day" required error={data.errors.rentDueDay}>
                     <Input
                       type="number"
                       value={data.rentDueDay}
+                      error={!!data.errors.rentDueDay}
                       onChange={(e: Event) => updateField('rentDueDay', parseInt((e.currentTarget as HTMLInputElement).value, 10) || 1)}
                       min="1"
                       max="31"
                       required
                     />
-                    {data.errors.rentDueDay && <p className="form-error">{data.errors.rentDueDay}</p>}
                   </FormField>
-                  <FormField label="Billing Day" required>
+                  <FormField label="Billing Day" required error={data.errors.billingDay}>
                     <Input
                       type="number"
                       value={data.billingDay}
+                      error={!!data.errors.billingDay}
                       onChange={(e: Event) => updateField('billingDay', parseInt((e.currentTarget as HTMLInputElement).value, 10) || 1)}
                       min="1"
                       max="31"
                       required
                     />
-                    {data.errors.billingDay && <p className="form-error">{data.errors.billingDay}</p>}
                   </FormField>
                 </FormGrid>
 
@@ -597,16 +594,16 @@ export function TenantOnboardingWizard({ isOpen, onClose, onSuccess, prefillUnit
                       step="1"
                     />
                   </FormField>
-                  <FormField label="Deposit Received (৳)">
+                  <FormField label="Deposit Received (৳)" error={data.errors.depositReceivedPaisa}>
                     <Input
                       type="number"
                       value={data.depositReceivedPaisa / 100}
+                      error={!!data.errors.depositReceivedPaisa}
                       onChange={(e: Event) => updateField('depositReceivedPaisa', takaInputToPaisa((e.currentTarget as HTMLInputElement).value))}
                       placeholder="0"
                       min="0"
                       step="1"
                     />
-                    {data.errors.depositReceivedPaisa && <p className="form-error">{data.errors.depositReceivedPaisa}</p>}
                   </FormField>
                 </FormGrid>
 
@@ -664,71 +661,71 @@ export function TenantOnboardingWizard({ isOpen, onClose, onSuccess, prefillUnit
                 </p>
 
                 <div className="space-y-4">
-                  <div className="p-4 bg-ink-50 dark:bg-ink-800 rounded-lg">
-                    <h4 className="font-medium text-ink-900 dark:text-white mb-3">Tenant</h4>
-                    <dl className="grid grid-cols-2 gap-2 text-sm">
+                  <div className="panel">
+                    <h4 className="mb-3 font-medium text-ink-900 dark:text-white">Tenant</h4>
+                    <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
                       <dt className="text-ink-500 dark:text-ink-400">Name</dt>
-                      <dd className="font-medium">{data.useExistingTenant ? data.newTenant.name : data.newTenant.name}</dd>
+                      <dd className="min-w-0 break-words font-medium">{data.newTenant.name}</dd>
                       <dt className="text-ink-500 dark:text-ink-400">Phone</dt>
-                      <dd className="font-medium">{data.useExistingTenant ? data.newTenant.phone : data.newTenant.phone}</dd>
+                      <dd className="min-w-0 break-words font-medium">{data.newTenant.phone}</dd>
                       <dt className="text-ink-500 dark:text-ink-400">Email</dt>
-                      <dd className="font-medium">{data.newTenant.email || '—'}</dd>
+                      <dd className="min-w-0 break-words font-medium">{data.newTenant.email || '—'}</dd>
                       <dt className="text-ink-500 dark:text-ink-400">Type</dt>
-                      <dd className="font-medium">{data.useExistingTenant ? 'Existing tenant' : 'New tenant'}</dd>
+                      <dd className="min-w-0 font-medium">{data.useExistingTenant ? 'Existing tenant' : 'New tenant'}</dd>
                     </dl>
                   </div>
 
-                  <div className="p-4 bg-ink-50 dark:bg-ink-800 rounded-lg">
-                    <h4 className="font-medium text-ink-900 dark:text-white mb-3">Unit</h4>
-                    <dl className="grid grid-cols-2 gap-2 text-sm">
+                  <div className="panel">
+                    <h4 className="mb-3 font-medium text-ink-900 dark:text-white">Unit</h4>
+                    <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
                       <dt className="text-ink-500 dark:text-ink-400">Unit</dt>
-                      <dd className="font-medium">{selectedUnit?.unit_number || '—'}</dd>
+                      <dd className="min-w-0 break-words font-medium">{selectedUnit?.unit_number || '—'}</dd>
                       <dt className="text-ink-500 dark:text-ink-400">Property</dt>
-                      <dd className="font-medium">{selectedUnit?.property_name || '—'}</dd>
+                      <dd className="min-w-0 break-words font-medium">{selectedUnit?.property_name || '—'}</dd>
                       <dt className="text-ink-500 dark:text-ink-400">Building</dt>
-                      <dd className="font-medium">{selectedUnit?.building_name || '—'}</dd>
+                      <dd className="min-w-0 break-words font-medium">{selectedUnit?.building_name || '—'}</dd>
                       <dt className="text-ink-500 dark:text-ink-400">Floor</dt>
-                      <dd className="font-medium">{selectedUnit?.floor_label || '—'}</dd>
+                      <dd className="min-w-0 break-words font-medium">{selectedUnit?.floor_label || '—'}</dd>
                       <dt className="text-ink-500 dark:text-ink-400">Type</dt>
-                      <dd className="font-medium capitalize">{selectedUnit?.unit_type || '—'}</dd>
+                      <dd className="min-w-0 font-medium capitalize">{selectedUnit?.unit_type || '—'}</dd>
                       <dt className="text-ink-500 dark:text-ink-400">Monthly Rent</dt>
-                      <dd className="font-medium money">{formatCurrency(data.monthlyRentPaisa)}/mo</dd>
+                      <dd className="money min-w-0 font-medium">{formatCurrency(data.monthlyRentPaisa)}/mo</dd>
                     </dl>
                   </div>
 
-                  <div className="p-4 bg-ink-50 dark:bg-ink-800 rounded-lg">
-                    <h4 className="font-medium text-ink-900 dark:text-white mb-3">Agreement</h4>
-                    <dl className="grid grid-cols-2 gap-2 text-sm">
+                  <div className="panel">
+                    <h4 className="mb-3 font-medium text-ink-900 dark:text-white">Agreement</h4>
+                    <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
                       <dt className="text-ink-500 dark:text-ink-400">Start Date</dt>
-                      <dd className="font-medium">{data.startDate}</dd>
+                      <dd className="min-w-0 font-medium">{data.startDate}</dd>
                       <dt className="text-ink-500 dark:text-ink-400">End Date</dt>
-                      <dd className="font-medium">{data.endDate || 'Open-ended'}</dd>
+                      <dd className="min-w-0 font-medium">{data.endDate || 'Open-ended'}</dd>
                       <dt className="text-ink-500 dark:text-ink-400">Rent Due Day</dt>
-                      <dd className="font-medium">{data.rentDueDay}</dd>
+                      <dd className="min-w-0 font-medium">{data.rentDueDay}</dd>
                       <dt className="text-ink-500 dark:text-ink-400">Billing Day</dt>
-                      <dd className="font-medium">{data.billingDay}</dd>
+                      <dd className="min-w-0 font-medium">{data.billingDay}</dd>
                       <dt className="text-ink-500 dark:text-ink-400">Monthly Rent</dt>
-                      <dd className="font-medium money">{formatCurrency(data.monthlyRentPaisa)}</dd>
+                      <dd className="money min-w-0 font-medium">{formatCurrency(data.monthlyRentPaisa)}</dd>
                       <dt className="text-ink-500 dark:text-ink-400">Security Deposit</dt>
-                      <dd className="font-medium money">{formatCurrency(data.securityDepositPaisa)}</dd>
+                      <dd className="money min-w-0 font-medium">{formatCurrency(data.securityDepositPaisa)}</dd>
                     </dl>
                   </div>
 
-                  <div className="p-4 bg-ink-50 dark:bg-ink-800 rounded-lg">
-                    <h4 className="font-medium text-ink-900 dark:text-white mb-3">Security Deposit</h4>
-                    <dl className="grid grid-cols-2 gap-2 text-sm">
+                  <div className="panel">
+                    <h4 className="mb-3 font-medium text-ink-900 dark:text-white">Security Deposit</h4>
+                    <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
                       <dt className="text-ink-500 dark:text-ink-400">Due</dt>
-                      <dd className="font-medium money">{formatCurrency(data.depositDuePaisa)}</dd>
+                      <dd className="money min-w-0 font-medium">{formatCurrency(data.depositDuePaisa)}</dd>
                       <dt className="text-ink-500 dark:text-ink-400">Received</dt>
-                      <dd className="font-medium money">{formatCurrency(data.depositReceivedPaisa)}</dd>
+                      <dd className="money min-w-0 font-medium">{formatCurrency(data.depositReceivedPaisa)}</dd>
                       <dt className="text-ink-500 dark:text-ink-400">Outstanding</dt>
-                      <dd className="font-medium money">{formatCurrency(Math.max(0, data.depositDuePaisa - data.depositReceivedPaisa))}</dd>
+                      <dd className="money min-w-0 font-medium">{formatCurrency(Math.max(0, data.depositDuePaisa - data.depositReceivedPaisa))}</dd>
                       {data.depositReceivedPaisa > 0 && (
                         <>
                           <dt className="text-ink-500 dark:text-ink-400">Method</dt>
-                          <dd className="font-medium capitalize">{data.depositPaymentMethod}</dd>
+                          <dd className="min-w-0 font-medium capitalize">{data.depositPaymentMethod}</dd>
                           <dt className="text-ink-500 dark:text-ink-400">Reference</dt>
-                          <dd className="font-medium">{data.depositTransactionRef || '—'}</dd>
+                          <dd className="min-w-0 break-words font-medium">{data.depositTransactionRef || '—'}</dd>
                         </>
                       )}
                     </dl>

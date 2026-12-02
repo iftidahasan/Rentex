@@ -172,16 +172,20 @@ export function OccupancyDashboardPage() {
             Live unit occupancy across every property, building and floor.
           </p>
         </div>
-        {hasActiveFilters && (
-          <button
-            type="button"
-            onClick={handleResetFilters}
-            className="btn-secondary self-start sm:self-auto"
-          >
-            <ResetIcon /> Clear filters
-          </button>
+        {(hasActiveFilters || (dataLoading && hasLoaded)) && (
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+            {dataLoading && hasLoaded && <InlineRefreshing label="Updating occupancy…" />}
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="btn-secondary"
+              >
+                <ResetIcon /> Clear filters
+              </button>
+            )}
+          </div>
         )}
-        {dataLoading && hasLoaded && <InlineRefreshing label="Updating occupancy…" />}
       </div>
 
       {/* Summary Cards */}
@@ -222,8 +226,8 @@ export function OccupancyDashboardPage() {
       </div>
 
       {/* Filters */}
-      <div className="card p-3">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="toolbar">
+        <div className="grid min-w-0 flex-1 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="form-group mb-0">
             <label htmlFor="occProperty" className="label">Property</label>
             <select
@@ -289,7 +293,7 @@ export function OccupancyDashboardPage() {
       <div className="card">
         <div className="card-header">
           <h2 className="card-title">Units <span className="ml-1 text-ink-400">({units.length})</span></h2>
-          <div className="flex items-center gap-3 text-[11.5px] text-ink-500 dark:text-ink-400">
+          <div className="flex flex-wrap items-center gap-3 text-[11.5px] text-ink-500 dark:text-ink-400">
             {dataLoading && hasLoaded && <InlineRefreshing />}
             <LegendItem color="bg-emerald-500" label="Available" />
             <LegendItem color="bg-brand-600" label="Occupied" />
@@ -530,31 +534,31 @@ function UnitDetailModal({
               <UserIcon className="w-5 h-5 text-green-600 dark:text-green-400" />
               Current Tenant
             </h4>
-            <dl className="space-y-2 text-sm grid grid-cols-2 gap-2">
-              <div>
-                <dt className="text-gray-500 dark:text-gray-400">Name</dt>
-                <dd className="font-medium text-gray-900 dark:text-white">{unit.tenant_name}</dd>
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm">
+              <div className="min-w-0">
+                <dt className="text-ink-500 dark:text-ink-400">Name</dt>
+                <dd className="font-medium text-ink-900 dark:text-white break-words">{unit.tenant_name}</dd>
               </div>
               {unit.tenant_phone && (
-                <div>
-                  <dt className="text-gray-500 dark:text-gray-400">Phone</dt>
-                  <dd className="font-medium text-gray-900 dark:text-white">{unit.tenant_phone}</dd>
+                <div className="min-w-0">
+                  <dt className="text-ink-500 dark:text-ink-400">Phone</dt>
+                  <dd className="font-medium text-ink-900 dark:text-white break-words">{unit.tenant_phone}</dd>
                 </div>
               )}
               {unit.agreement_id && unit.start_date && (
-                <div>
-                  <dt className="text-gray-500 dark:text-gray-400">Agreement Start</dt>
-                  <dd className="font-medium text-gray-900 dark:text-white">{unit.start_date}</dd>
+                <div className="min-w-0">
+                  <dt className="text-ink-500 dark:text-ink-400">Agreement Start</dt>
+                  <dd className="font-medium text-ink-900 dark:text-white">{unit.start_date}</dd>
                 </div>
               )}
               {unit.agreement_id && unit.end_date && (
-                <div>
-                  <dt className="text-gray-500 dark:text-gray-400">Agreement End</dt>
-                  <dd className="font-medium text-gray-900 dark:text-white">{unit.end_date}</dd>
+                <div className="min-w-0">
+                  <dt className="text-ink-500 dark:text-ink-400">Agreement End</dt>
+                  <dd className="font-medium text-ink-900 dark:text-white">{unit.end_date}</dd>
                 </div>
               )}
             </dl>
-            <div className="flex flex-col sm:flex-row gap-2 pt-2 border-t border-green-200 dark:border-green-800">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2 pt-2 border-t border-green-200 dark:border-green-800">
               <button
                 type="button"
                 className="btn-secondary text-sm"
@@ -603,7 +607,7 @@ function UnitDetailModal({
             <p className="text-sm text-gray-700 dark:text-gray-300">
               This unit is currently vacant and ready for a new tenant.
             </p>
-            <div className="flex flex-col sm:flex-row gap-2 pt-2 border-t border-blue-200 dark:border-blue-800">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2 pt-2 border-t border-blue-200 dark:border-blue-800">
               <button
                 type="button"
                 className="btn-primary text-sm"

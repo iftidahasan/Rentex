@@ -126,7 +126,7 @@ export function TenantsPage() {
 
       {/* Filters */}
       <div className="toolbar">
-        <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="grid min-w-0 flex-1 grid-cols-1 gap-3 sm:grid-cols-[minmax(180px,240px)_1fr]">
           <div className="form-group min-w-0">
             <label htmlFor="status" className="label">Status</label>
             <select id="status" className="input" value={statusFilter} onChange={(e: Event) => setStatusFilter((e.currentTarget as HTMLSelectElement).value)}>
@@ -141,7 +141,7 @@ export function TenantsPage() {
             <input id="search" type="search" className="input" placeholder="Name, phone or email" value={searchInput} onInput={(e: Event) => setSearchInput((e.currentTarget as HTMLInputElement).value)} />
           </div>
         </div>
-        <div className="flex items-center justify-end gap-2 pb-1.5 pl-1 text-[12px] text-ink-500 dark:text-ink-400">
+        <div className="flex flex-shrink-0 items-center justify-end gap-2 whitespace-nowrap pb-1.5 pl-1 text-[12px] text-ink-500 dark:text-ink-400">
           {refreshing ? <InlineRefreshing /> : initialLoading ? 'Loading…' : `${tenants.length} tenant${tenants.length === 1 ? '' : 's'}`}
         </div>
       </div>
@@ -264,6 +264,14 @@ export function TenantsPage() {
             label: 'Create Agreement',
             icon: `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>`,
             onClick: () => window.location.href = `/agreements?tenant=${tenant.id}`,
+          },
+          {
+            label: tenant.status === 'active' ? 'Deactivate' : 'Activate',
+            icon: tenant.status === 'active'
+              ? `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>`
+              : `<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>`,
+            onClick: () => setShowStatusConfirm(tenant),
+            danger: tenant.status === 'active',
           },
         ]}
         emptyState={

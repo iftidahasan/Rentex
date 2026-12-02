@@ -326,8 +326,8 @@ export function PropertiesPage() {
             {owners.length} owner{owners.length === 1 ? '' : 's'} · {properties.length} propert{properties.length === 1 ? 'y' : 'ies'} · buildings and floors in one portfolio view.
           </p>
         </div>
-        {loading && <InlineRefreshing />}
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {loading && <InlineRefreshing />}
           <button type="button" onClick={openOwnersModal} className="btn-secondary">
             <UsersIcon /> Owners ({owners.length})
           </button>
@@ -416,16 +416,16 @@ export function PropertiesPage() {
         {/* Buildings List */}
         <div className="card overflow-hidden lg:col-span-2">
           <div className="card-header">
-            <div>
-              <h2 className="card-title">
+            <div className="min-w-0 flex-1">
+              <h2 className="card-title truncate">
                 {selectedProperty ? selectedProperty.name : 'Buildings'}
               </h2>
-              <p className="card-subtitle">
+              <p className="card-subtitle truncate">
                 {selectedProperty ? `Owner · ${selectedProperty.owner_name}` : 'Select a property to view its buildings'}
               </p>
             </div>
             {selectedProperty && (
-              <button type="button" onClick={openBuildingCreateModal} className="btn-secondary btn-sm">
+              <button type="button" onClick={openBuildingCreateModal} className="btn-secondary btn-sm flex-shrink-0">
                 <PlusIcon /> Add building
               </button>
             )}
@@ -667,10 +667,10 @@ export function PropertiesPage() {
         <div className="space-y-6">
           <div className="space-y-2 max-h-56 overflow-y-auto">
             {owners.map((owner) => (
-              <div key={owner.id} className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-900/40 border border-gray-200 dark:border-gray-700">
-                <div>
-                  <p className="font-medium text-gray-900 dark:text-white">{owner.name}</p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">{owner.phone}{owner.email ? ` · ${owner.email}` : ''}</p>
+              <div key={owner.id} className="flex items-center justify-between gap-3 p-3 rounded-lg bg-ink-50 dark:bg-ink-950/40 border border-ink-200 dark:border-ink-800">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium text-ink-900 dark:text-white">{owner.name}</p>
+                  <p className="truncate text-xs text-ink-500 dark:text-ink-400">{owner.phone}{owner.email ? ` · ${owner.email}` : ''}</p>
                 </div>
                 <button
                   type="button"
@@ -683,7 +683,7 @@ export function PropertiesPage() {
                       notes: owner.notes || '',
                     });
                   }}
-                  className="btn-secondary text-xs py-1 px-2.5"
+                  className="btn-secondary btn-sm flex-shrink-0"
                 >
                   Edit
                 </button>
@@ -691,8 +691,8 @@ export function PropertiesPage() {
             ))}
           </div>
 
-          <form onSubmit={handleOwnerSubmit} className="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-4">
-            <h4 className="font-medium text-gray-900 dark:text-white">
+          <form onSubmit={handleOwnerSubmit} className="space-y-3 border-t border-ink-200 dark:border-ink-800 pt-4">
+            <h4 className="font-medium text-ink-900 dark:text-white">
               {editingOwner ? `Edit Owner: ${editingOwner.name}` : 'Add New Owner'}
             </h4>
             <FormGrid columns={2}>

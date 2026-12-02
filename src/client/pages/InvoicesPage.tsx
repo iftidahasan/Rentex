@@ -10,9 +10,9 @@ import {
 } from '../../shared/utils';
 import { buildWhatsAppUrl } from '../../shared/reminders';
 import { showToast } from '../components/Toaster';
-import { PageSkeleton } from '../components/LoadingSpinner';
-import { Modal, FormField, FormGrid, FormSection, FormActions, Input, Select, Textarea, RadioGroup } from '../components/Modal';
-import { InlineActionRow, ExpandablePaymentForm, ExpandableReminderForm } from '../components/InlineActionRow';
+import { ModalSkeleton } from '../components/LoadingSpinner';
+import { Modal, FormField, FormGrid, FormSection, FormActions, Input, Textarea, RadioGroup } from '../components/Modal';
+import { InlineActionRow } from '../components/InlineActionRow';
 import { EmptyState, EmptyIllustrations } from '../components/EmptyState';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { MobileCardList } from '../components/MobileCardList';
@@ -346,7 +346,7 @@ export function InvoicesPage() {
 
       {/* Filters */}
       <div className="toolbar">
-        <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="grid min-w-0 flex-1 grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="form-group mb-0 min-w-0">
             <label htmlFor="status" className="label">Status</label>
             <select id="status" className="input" value={filters.status} onChange={(e: Event) => updateFilters({ status: (e.currentTarget as HTMLSelectElement).value })}>
@@ -368,7 +368,7 @@ export function InvoicesPage() {
             <input id="endDate" type="date" className="input" value={filters.endDate} onChange={(e: Event) => updateFilters({ endDate: (e.currentTarget as HTMLInputElement).value })} />
           </div>
         </div>
-        <div className="flex items-center justify-end gap-2 pb-1.5 pl-1 text-[12px] text-ink-500 dark:text-ink-400">
+        <div className="flex flex-shrink-0 items-center justify-end gap-2 whitespace-nowrap pb-1.5 pl-1 text-[12px] text-ink-500 dark:text-ink-400">
           {refreshing ? <InlineRefreshing /> : initialLoading ? 'Loading…' : `${pagination.total} invoice${pagination.total === 1 ? '' : 's'}`}
         </div>
       </div>
@@ -421,41 +421,6 @@ export function InvoicesPage() {
                         },
                       }]),
                     ]}
-                    expandContent={canRemind(invoice) ? (onClose) => (
-                      <ExpandableReminderForm
-                        invoice={{
-                          id: invoice.id,
-                          tenant_name: invoice.tenant_name,
-                          tenant_phone: '',
-                          unit_number: invoice.unit_number,
-                          building_name: invoice.building_name,
-                          property_name: invoice.property_name,
-                          outstanding_paisa: invoice.outstanding_paisa,
-                          due_date: invoice.due_date,
-                          status: invoice.status,
-                        }}
-                        reminderContext={{ phone: { valid: false, normalized: '', display: '', error: 'Load reminder to see phone' }, templates: { en: '', bn: '' } }}
-                        onSend={async () => {}}
-                        onCancel={onClose}
-                      />
-                    ) : invoice.outstanding_paisa > 0 ? (onClose) => (
-                      <ExpandablePaymentForm
-                        invoice={{
-                          id: invoice.id,
-                          tenant_name: invoice.tenant_name,
-                          unit_number: invoice.unit_number,
-                          building_name: invoice.building_name,
-                          property_name: invoice.property_name,
-                          outstanding_paisa: invoice.outstanding_paisa,
-                          total_paisa: invoice.total_paisa,
-                          paid_paisa: invoice.paid_paisa,
-                          due_date: invoice.due_date,
-                          status: invoice.status,
-                        }}
-                        onSubmit={async () => {}}
-                        onCancel={onClose}
-                      />
-                    ) : undefined}
                     onMouseEnter={() => handleReminderMouseEnter(invoice.id)}
                   >
                     <td className="cell-mono">INV-{invoice.id.slice(0, 8).toUpperCase()}</td>
@@ -553,41 +518,6 @@ export function InvoicesPage() {
             onClick: () => { setShowDetailModal(false); window.location.href = `/payments?invoice=${invoice.id}`; },
           }]),
         ]}
-        expandContent={(invoice, onClose) => canRemind(invoice) ? (
-          <ExpandableReminderForm
-            invoice={{
-              id: invoice.id,
-              tenant_name: invoice.tenant_name,
-              tenant_phone: '',
-              unit_number: invoice.unit_number,
-              building_name: invoice.building_name,
-              property_name: invoice.property_name,
-              outstanding_paisa: invoice.outstanding_paisa,
-              due_date: invoice.due_date,
-              status: invoice.status,
-            }}
-            reminderContext={{ phone: { valid: false, normalized: '', display: '', error: 'Load reminder to see phone' }, templates: { en: '', bn: '' } }}
-            onSend={async () => {}}
-            onCancel={onClose}
-          />
-        ) : invoice.outstanding_paisa > 0 ? (
-          <ExpandablePaymentForm
-            invoice={{
-              id: invoice.id,
-              tenant_name: invoice.tenant_name,
-              unit_number: invoice.unit_number,
-              building_name: invoice.building_name,
-              property_name: invoice.property_name,
-              outstanding_paisa: invoice.outstanding_paisa,
-              total_paisa: invoice.total_paisa,
-              paid_paisa: invoice.paid_paisa,
-              due_date: invoice.due_date,
-              status: invoice.status,
-            }}
-            onSubmit={async () => {}}
-            onCancel={onClose}
-          />
-        ) : null}
         emptyState={
           <EmptyState
             illustration={EmptyIllustrations.Invoices}
@@ -616,30 +546,30 @@ export function InvoicesPage() {
       {/* Invoice Detail Modal */}
       <Modal isOpen={showDetailModal} onClose={() => setShowDetailModal(false)} title="Invoice Details" size="lg">
         {detailLoading ? (
-          <div className="flex justify-center py-12"><PageSkeleton variant="default" /></div>
+          <ModalSkeleton rows={4} />
         ) : detailData ? (
           <div className="space-y-5">
-            <div className="p-4 bg-gray-50 dark:bg-gray-900/40 rounded-lg grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-              <div><span className="text-gray-500 dark:text-gray-400">Tenant:</span> <strong>{detailData.invoice.tenant_name}</strong></div>
-              <div><span className="text-gray-500 dark:text-gray-400">Unit:</span> <strong>{detailData.invoice.unit_number} · {detailData.invoice.building_name}</strong></div>
-              <div><span className="text-gray-500 dark:text-gray-400">Property:</span> {detailData.invoice.property_name}</div>
-              <div><span className="text-gray-500 dark:text-gray-400">Status:</span> <span className={`badge ${getStatusBadge(detailData.invoice.status)}`}>{detailData.invoice.status}</span></div>
-              <div><span className="text-gray-500 dark:text-gray-400">Billing Period:</span> {formatDate(detailData.invoice.billing_period_start)} to {formatDate(detailData.invoice.billing_period_end)}</div>
-              <div><span className="text-gray-500 dark:text-gray-400">Due Date:</span> {formatDate(detailData.invoice.due_date)}</div>
+            <div className="p-4 bg-ink-50 dark:bg-ink-950/40 rounded-lg border border-ink-200/80 dark:border-ink-800 grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+              <div><span className="text-ink-500 dark:text-ink-400">Tenant:</span> <strong>{detailData.invoice.tenant_name}</strong></div>
+              <div><span className="text-ink-500 dark:text-ink-400">Unit:</span> <strong>{detailData.invoice.unit_number} · {detailData.invoice.building_name}</strong></div>
+              <div><span className="text-ink-500 dark:text-ink-400">Property:</span> {detailData.invoice.property_name}</div>
+              <div><span className="text-ink-500 dark:text-ink-400">Status:</span> <span className={`badge ${getStatusBadge(detailData.invoice.status)}`}>{detailData.invoice.status}</span></div>
+              <div><span className="text-ink-500 dark:text-ink-400">Billing Period:</span> {formatDate(detailData.invoice.billing_period_start)} to {formatDate(detailData.invoice.billing_period_end)}</div>
+              <div><span className="text-ink-500 dark:text-ink-400">Due Date:</span> {formatDate(detailData.invoice.due_date)}</div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center">
-              <div className="p-3 rounded-lg border border-gray-200 dark:border-gray-700">
-                <p className="text-xs text-gray-500 dark:text-gray-400">Total Billed</p>
+              <div className="p-3 rounded-lg border border-ink-200 dark:border-ink-800">
+                <p className="text-xs text-ink-500 dark:text-ink-400">Total Billed</p>
                 <p className="text-base font-bold money mt-1">{formatCurrency(detailData.invoice.total_paisa)}</p>
               </div>
-              <div className="p-3 rounded-lg border border-gray-200 dark:border-gray-700">
-                <p className="text-xs text-gray-500 dark:text-gray-400">Posted Paid</p>
-                <p className="text-base font-bold money text-green-600 dark:text-green-400 mt-1">{formatCurrency(detailData.invoice.paid_paisa)}</p>
+              <div className="p-3 rounded-lg border border-ink-200 dark:border-ink-800">
+                <p className="text-xs text-ink-500 dark:text-ink-400">Posted Paid</p>
+                <p className="text-base font-bold money text-emerald-600 dark:text-emerald-400 mt-1">{formatCurrency(detailData.invoice.paid_paisa)}</p>
               </div>
-              <div className="p-3 rounded-lg border border-gray-200 dark:border-gray-700">
-                <p className="text-xs text-gray-500 dark:text-gray-400">Outstanding</p>
-                <p className={`text-base font-bold money mt-1 ${detailData.invoice.outstanding_paisa > 0 ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'}`}>
+              <div className="p-3 rounded-lg border border-ink-200 dark:border-ink-800">
+                <p className="text-xs text-ink-500 dark:text-ink-400">Outstanding</p>
+                <p className={`text-base font-bold money mt-1 ${detailData.invoice.outstanding_paisa > 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
                   {formatCurrency(detailData.invoice.outstanding_paisa)}
                 </p>
               </div>
@@ -650,21 +580,21 @@ export function InvoicesPage() {
               {detailData.payments.length > 0 ? (
                 <div className="space-y-2 max-h-44 overflow-y-auto">
                   {detailData.payments.map((p: any) => (
-                    <div key={p.id} className="flex items-center justify-between p-2.5 rounded bg-gray-50 dark:bg-gray-900/40 text-sm">
+                    <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded bg-ink-50 dark:bg-ink-950/40 text-sm">
                       <div>
                         <span className="font-medium money">{formatCurrency(p.amount_paisa)}</span>
-                        <span className="text-gray-500 dark:text-gray-400 ml-2">via {p.payment_method} · {formatDateTime(p.paid_at)}</span>
+                        <span className="text-ink-500 dark:text-ink-400 ml-2">via {p.payment_method} · {formatDateTime(p.paid_at)}</span>
                       </div>
                       <span className={`badge ${p.status === 'posted' ? 'badge-success' : 'badge-danger'}`}>{p.status}</span>
                     </div>
                   ))}
                 </div>
               ) : (
-                <p className="text-sm text-gray-500 dark:text-gray-400">No payments recorded against this invoice yet.</p>
+                <p className="text-sm text-ink-500 dark:text-ink-400">No payments recorded against this invoice yet.</p>
               )}
             </div>
 
-            <div className="flex flex-wrap justify-between gap-3 pt-4 border-t border-gray-200 dark:border-gray-700">
+            <div className="flex flex-wrap justify-between gap-3 pt-4 border-t border-ink-200 dark:border-ink-800">
               <div>
                 {detailData.invoice.status !== 'void' && detailData.invoice.paid_paisa === 0 && (
                   <button
@@ -699,6 +629,7 @@ export function InvoicesPage() {
 
       {/* Generate Modal */}
       <Modal isOpen={showGenerateModal} onClose={() => setShowGenerateModal(false)} title="Generate Monthly Rent Invoices" size="lg">
+        <div className="space-y-5">
         <FormSection title="Billing Period">
           <FormGrid columns={2}>
             <FormField label="Billing Period Start" required hint="First day of the billing month">
@@ -724,9 +655,9 @@ export function InvoicesPage() {
 
         <FormSection title="Select Agreements">
           <FormField label="Active Agreements" required>
-            <div className="max-h-60 overflow-y-auto border border-gray-200 dark:border-gray-700 rounded-lg p-2 space-y-2">
+            <div className="max-h-60 overflow-y-auto border border-ink-200 dark:border-ink-700 rounded-lg p-3 space-y-2.5">
               {agreements.map((agreement) => (
-                <label key={agreement.id} className="flex items-center gap-2 cursor-pointer">
+                <label key={agreement.id} className="flex items-center gap-2.5 cursor-pointer text-sm">
                   <input
                     type="checkbox"
                     checked={generateForm.agreementIds.includes(agreement.id)}
@@ -736,13 +667,13 @@ export function InvoicesPage() {
                         ? [...prev.agreementIds, agreement.id]
                         : prev.agreementIds.filter(id => id !== agreement.id)
                     }))}
-                    className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                    className="checkbox"
                   />
-                  <span className="text-sm">{agreement.tenant_name} - {agreement.unit_number}</span>
+                  <span>{agreement.tenant_name} - {agreement.unit_number}</span>
                 </label>
               ))}
               {agreements.length === 0 && (
-                <p className="text-sm text-gray-500 dark:text-gray-400">No active agreements available</p>
+                <p className="text-sm text-ink-500 dark:text-ink-400">No active agreements available</p>
               )}
             </div>
           </FormField>
@@ -750,12 +681,14 @@ export function InvoicesPage() {
 
         {previewData.length > 0 && (
           <FormSection title="Preview">
-            <div className="max-h-40 overflow-y-auto space-y-1 text-sm">
+            <div className="max-h-40 overflow-y-auto space-y-1.5 text-sm">
               {previewData.map((item, i) => (
-                <div key={i} className="flex items-center justify-between p-2 bg-gray-50 dark:bg-gray-800 rounded">
-                  <span>{item.tenantName} - {item.unitNumber}</span>
-                  <span className="font-medium money">{formatCurrency(item.totalPaisa)}</span>
-                  {item.wouldDuplicate && <span className="badge badge-warning text-xs">Duplicate</span>}
+                <div key={i} className="flex items-center justify-between gap-2 p-2.5 bg-ink-50 dark:bg-ink-800 rounded-lg">
+                  <span className="truncate">{item.tenantName} - {item.unitNumber}</span>
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <span className="font-medium money">{formatCurrency(item.totalPaisa)}</span>
+                    {item.wouldDuplicate && <span className="badge badge-warning text-xs">Duplicate</span>}
+                  </div>
                 </div>
               ))}
             </div>
@@ -769,12 +702,13 @@ export function InvoicesPage() {
             {generating ? 'Generating...' : 'Generate Invoices'}
           </button>
         </FormActions>
+        </div>
       </Modal>
 
       {/* Reminder Modal */}
       <Modal isOpen={showReminderModal} onClose={() => setShowReminderModal(false)} title="Send WhatsApp Reminder" size="lg">
         {reminderLoading ? (
-          <div className="flex justify-center py-12"><PageSkeleton variant="default" /></div>
+          <ModalSkeleton rows={4} />
         ) : reminderContext && reminderInvoice ? (
           <div className="space-y-4">
             <FormSection title="Invoice Details">

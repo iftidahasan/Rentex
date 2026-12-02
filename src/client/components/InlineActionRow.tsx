@@ -1,6 +1,5 @@
 import { useState, useRef, useEffect } from 'preact/hooks';
 import { ComponentChildren } from 'preact';
-import { showToast } from './Toaster';
 import { formatCurrency } from '../../shared/utils';
 
 interface InlineActionRowProps {
@@ -42,20 +41,38 @@ export function InlineActionRow({
 }: InlineActionRowProps) {
   const [expanded, setExpanded] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [menuPos, setMenuPos] = useState<{ top?: number; bottom?: number; right: number }>({ top: 0, right: 0 });
   const [focusedIndex, setFocusedIndex] = useState(-1);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const rowRef = useRef<HTMLTableRowElement>(null);
   const menuItemRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   useEffect(() => {
+    if (!dropdownOpen) return;
     const handleClickOutside = (e: MouseEvent) => {
-      if (dropdownOpen && dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(target) &&
+        (!triggerRef.current || !triggerRef.current.contains(target))
+      ) {
         setDropdownOpen(false);
         setFocusedIndex(-1);
       }
     };
+    const handleScrollOrResize = () => {
+      setDropdownOpen(false);
+      setFocusedIndex(-1);
+    };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    window.addEventListener('scroll', handleScrollOrResize, true);
+    window.addEventListener('resize', handleScrollOrResize);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('scroll', handleScrollOrResize, true);
+      window.removeEventListener('resize', handleScrollOrResize);
+    };
   }, [dropdownOpen]);
 
   useEffect(() => {
@@ -101,14 +118,6 @@ export function InlineActionRow({
     }
   };
 
-  const toggleExpand = () => {
-    if (expandContent) {
-      setExpanded((prev) => !prev);
-      setDropdownOpen(false);
-      setFocusedIndex(-1);
-    }
-  };
-
   const handlePrimaryClick = () => {
     if (primaryAction && !primaryAction.disabled) {
       primaryAction.onClick(rowId);
@@ -122,10 +131,23 @@ export function InlineActionRow({
   };
 
   const handleDropdownToggle = () => {
-    setDropdownOpen(prev => !prev);
-    if (!dropdownOpen) {
+    if (dropdownOpen) {
+      setDropdownOpen(false);
       setFocusedIndex(-1);
+      return;
     }
+    if (triggerRef.current) {
+      const rect = triggerRef.current.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const estimatedMenuHeight = Math.max(120, (secondaryActions?.length || 1) * 38 + 12);
+      if (spaceBelow < estimatedMenuHeight && rect.top > estimatedMenuHeight) {
+        setMenuPos({ bottom: window.innerHeight - rect.top + 4, right: Math.max(8, window.innerWidth - rect.right) });
+      } else {
+        setMenuPos({ top: rect.bottom + 4, right: Math.max(8, window.innerWidth - rect.right) });
+      }
+    }
+    setDropdownOpen(true);
+    setFocusedIndex(-1);
   };
 
   return (
@@ -165,6 +187,7 @@ export function InlineActionRow({
             {secondaryActions && secondaryActions.length > 0 && (
               <div className="relative">
                 <button
+                  ref={triggerRef}
                   type="button"
                   onClick={handleDropdownToggle}
                   onKeyDown={handleDropdownKeyDown}
@@ -178,7 +201,13 @@ export function InlineActionRow({
                 {dropdownOpen && (
                   <div
                     ref={dropdownRef}
-                    className="absolute right-0 top-full z-20 mt-1 min-w-[180px] overflow-hidden rounded-lg border border-ink-200 bg-white py-1 shadow-pop animate-scale-in dark:border-ink-700 dark:bg-ink-900"
+                    style={{
+                      position: 'fixed',
+                      top: menuPos.top !== undefined ? `${menuPos.top}px` : undefined,
+                      bottom: menuPos.bottom !== undefined ? `${menuPos.bottom}px` : undefined,
+                      right: `${menuPos.right}px`,
+                    }}
+                    className="z-50 min-w-[184px] overflow-hidden rounded-lg border border-ink-200 bg-white py-1 shadow-pop animate-scale-in dark:border-ink-700 dark:bg-ink-900"
                     role="menu"
                     onKeyDown={handleDropdownKeyDown}
                   >
@@ -276,21 +305,21 @@ export function ExpandablePaymentForm({ invoice, onSubmit, onCancel, submitting 
   };
 
   return (
-    <form onSubmit={handleSubmit} className="p-4 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 space-y-4">
-      <div className="flex items-center justify-between mb-4">
+    <form onSubmit={handleSubmit} className="space-y-4 rounded-lg border border-ink-200 bg-white p-4 dark:border-ink-800 dark:bg-ink-900">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p className="font-medium text-gray-900 dark:text-white">Record Payment</p>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
+          <p className="font-medium text-ink-900 dark:text-white">Record Payment</p>
+          <p className="text-[12.5px] text-ink-500 dark:text-ink-400">
             {invoice.tenant_name} · Unit {invoice.unit_number} · {invoice.property_name}
           </p>
         </div>
-        <span className="text-lg font-bold text-red-600 dark:text-red-400">
+        <span className="money text-[15px] font-semibold text-red-600 dark:text-red-400">
           Outstanding: {formatCurrency(invoice.outstanding_paisa)}
         </span>
       </div>
 
       {error && (
-        <div className="p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg text-red-600 dark:text-red-400 text-sm">
+        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-[13px] text-red-600 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400">
           {error}
         </div>
       )}
@@ -345,7 +374,7 @@ export function ExpandablePaymentForm({ invoice, onSubmit, onCancel, submitting 
         </div>
       </div>
 
-      <div className="flex justify-end gap-3 pt-4 border-t border-gray-200 dark:border-gray-700">
+      <div className="form-actions">
         <button type="button" onClick={onCancel} className="btn-secondary">Cancel</button>
         <button type="submit" className="btn-primary" disabled={submitting}>
           {submitting ? 'Recording...' : 'Record Payment'}

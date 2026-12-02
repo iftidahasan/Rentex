@@ -589,3 +589,19 @@ Record dated, factual progress. Include files changed, tests run, outcomes and b
 - **Next:** Set `FLY_API_TOKEN` secret in GitHub (`flyctl tokens create deploy -a rentex | gh secret set FLY_API_TOKEN`) and push `rentex` to trigger CI/CD.
 
 
+### 2026-12-02 — Global Responsive UI/UX Polish & Design Consistency Audit
+- **Shared CSS & Tokens (`src/client/styles/index.css`):**
+  - Standardized height (`h-10` = 40px; `h-8` = 32px for `.input-sm`), `min-w-0 max-w-full`, and left-aligned date text across text, search, number, date, select, and textarea controls.
+  - Applied custom dropdown chevron + `pr-9` consistently to `select.input`, `.select`, and `.form-select` in both light and dark modes, and textarea styling to `textarea.input`.
+  - Added `min-w-0` on `.card`/`.stat-card`/`.form-field`, `flex-wrap` on `.card-header`, responsive `.stat-value` sizing, `md:flex-row` on `.toolbar`, safe-area bottom padding in modals, and `.toast-container` clearance above mobile bottom nav (`bottom-20 lg:bottom-4`).
+- **Shared Components (`src/client/components/`):**
+  - `Modal.tsx`, `ConfirmDialog.tsx`, `BottomSheet.tsx`: added Escape-key handling and body scroll lock on `Modal`, replaced incrementing field ID counter with stable `useId()`, unified `ink-*`/`brand-*` tokens, and added `.checkbox`/`.radio` consistency.
+  - `Layout.tsx`, `MobileBottomNav.tsx`: added Tenant Profile breadcrumb title, visual chevron on sidebar `#orgSwitcher`, and `min-h-[44px]` touch targets in the mobile More sheet.
+  - `InlineActionRow.tsx`, `MobileCardList.tsx`: converted table row action menu to viewport-aware `position: fixed` so dropdowns never clip inside `.table-container`, added upward/downward flip in `MobileActionMenu`, removed duplicate icon margin, and standardized `h-10 w-10` mobile card action targets.
+  - `TenantOnboardingWizard.tsx`, `LoadingSpinner.tsx`: fixed step connector `z-index` visibility, unified `FormField` error states, made Review `<dl>` responsive (`grid-cols-1 sm:grid-cols-2` + `break-words`), and added `ModalSkeleton` for compact modal loading states.
+- **Page-Specific Polish (`src/client/pages/`):**
+  - `DashboardPage.tsx`, `OccupancyDashboardPage.tsx`: fixed `dl.grid` + `space-y-*` column misalignment in `UnitDrawer` and `UnitDetailModal`, made period date inputs responsive with focus-within ring, wrapped floor headers and action button rows, and aligned `OccupancyDashboardPage` filter bar with `.toolbar`.
+  - `PropertiesPage.tsx`, `UnitsPage.tsx`, `TenantsPage.tsx`: aligned header status/action placement, owners modal row wrapping, 2-column filter grid on `TenantsPage`, and mobile `Activate`/`Deactivate` action parity.
+  - `TenantProfilePage.tsx`, `ReportsPage.tsx`: fixed literal `{...}` className bugs on deposit/transaction outstanding amounts, eliminated mobile 375px `StatCard` clipping, right-aligned numeric columns in Tenant & Monthly reports, and standardized `SettingsPage.tsx` tab strip and member role/status `.input-sm` selects.
+  - `AgreementsPage.tsx`, `InvoicesPage.tsx`, `PaymentsPage.tsx`, `ExpensesPage.tsx`: unified `.form-actions` modal footers, swapped full-page `PageSkeleton` in modals for `ModalSkeleton`, and removed dead placeholder `expandContent` forms on `InvoicesPage`.
+- **Tests/checks:** `npm run check` ✅ (`tsc --noEmit`, `eslint` 0 errors, `vitest` 51/51 passed, Vite + server `build`), headless Chromium audit at 375px/768px/1440px in light & dark modes ✅ (`overflow=0` across all routes, unified 40px/32px control heights, zero `StatCard` clipping, zero dropdown clipping), Playwright UI suite (`playwright-ui-test.ts`) verified (19/20 on fresh Dec-2 seeded DB; test #2 expects an `"Occupied"` badge rather than `"Overdue"` when seeded on Dec 2; 18/20 on pre-existing DB where 101 vs 100 paid invoices existed).

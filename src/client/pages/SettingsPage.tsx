@@ -4,7 +4,7 @@ import { authApi, organizationApi } from '../utils/api';
 import { showToast } from '../components/Toaster';
 import { Modal } from '../components/Modal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { PageSkeleton } from '../components/LoadingSpinner';
+import { ModalSkeleton } from '../components/LoadingSpinner';
 import { InlineRefreshing } from '../components/InlineLoading';
 
 interface Organization {
@@ -116,9 +116,9 @@ export function SettingsPage() {
       </div>
 
       {/* Tabs */}
-      <div className="card">
-        <div className="border-b border-gray-200 dark:border-gray-700">
-          <nav className="flex gap-1 overflow-x-auto whitespace-nowrap p-2 sm:gap-4 sm:p-4" role="tablist">
+      <div className="card overflow-hidden">
+        <div className="border-b border-ink-200/80 px-4 dark:border-ink-800">
+          <nav className="-mb-px flex gap-5 overflow-x-auto whitespace-nowrap" role="tablist">
             {[
               { id: 'profile', label: 'Profile', icon: UserIcon },
               { id: 'organization', label: 'Organization', icon: BuildingIcon },
@@ -129,10 +129,10 @@ export function SettingsPage() {
                 role="tab"
                 aria-selected={activeTab === tab.id}
                 onClick={() => setActiveTab(tab.id as any)}
-                className={`flex items-center gap-1.5 border-b-2 px-2.5 py-2 text-sm font-medium transition-colors sm:gap-2 sm:px-4 ${
+                className={`flex items-center gap-2 border-b-2 px-0.5 py-3 text-[13px] font-medium transition-colors ${
                   activeTab === tab.id
-                    ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-                    : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
+                    ? 'border-brand-600 text-brand-700 dark:border-brand-400 dark:text-brand-300'
+                    : 'border-transparent text-ink-500 hover:text-ink-800 dark:text-ink-400 dark:hover:text-ink-100'
                 }`}
               >
                 <tab.icon className="w-4 h-4" />
@@ -142,7 +142,7 @@ export function SettingsPage() {
           </nav>
         </div>
 
-        <div className="p-6">
+        <div className="p-4 sm:p-6">
           {activeTab === 'profile' && <ProfileTab user={user} currentOrg={currentOrg} />}
           {activeTab === 'organization' && (
             <OrganizationTab
@@ -184,7 +184,7 @@ export function SettingsPage() {
               <option value="owner">Owner (Read-only)</option>
             </select>
           </div>
-          <div className="flex justify-end gap-3 pt-4">
+          <div className="form-actions">
             <button type="button" onClick={() => setShowInviteModal(false)} className="btn-secondary">Cancel</button>
             <button type="submit" className="btn-primary">Send Invitation</button>
           </div>
@@ -308,7 +308,7 @@ function ProfileTab({ user, currentOrg }: { user: any; currentOrg?: Organization
 }
 
 function OrganizationTab({ organizations, currentOrgId, onSwitch, loading, initialLoading }: { organizations: Organization[]; currentOrgId: string; onSwitch: (id: string) => void; loading: boolean; initialLoading: boolean }) {
-  if (initialLoading && organizations.length === 0) return <PageSkeleton variant="settings" />;
+  if (initialLoading && organizations.length === 0) return <ModalSkeleton rows={3} />;
 
   return (
     <div
@@ -316,11 +316,11 @@ function OrganizationTab({ organizations, currentOrgId, onSwitch, loading, initi
       aria-busy={loading || undefined}
     >
       {organizations.map((org) => (
-        <div key={org.id} className={`p-4 border rounded-lg ${org.id === currentOrgId ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20' : 'border-gray-200 dark:border-gray-700'}`}>
-          <div className="flex items-center justify-between">
-            <div>
-              <h4 className="font-semibold text-gray-900 dark:text-white">{org.name}</h4>
-              <div className="flex items-center gap-2 mt-1">
+        <div key={org.id} className={`p-4 border rounded-lg ${org.id === currentOrgId ? 'border-brand-500 bg-brand-50/70 dark:border-brand-500/50 dark:bg-brand-500/10' : 'border-ink-200 dark:border-ink-800'}`}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h4 className="font-semibold text-ink-900 dark:text-white truncate">{org.name}</h4>
+              <div className="flex items-center gap-2 mt-1 flex-wrap">
                 <span className={`badge ${org.type === 'individual_landlord' ? 'badge-info' : 'badge-warning'}`}>
                   {org.type === 'individual_landlord' ? 'Individual Landlord' : 'Management Company'}
                 </span>
@@ -328,12 +328,12 @@ function OrganizationTab({ organizations, currentOrgId, onSwitch, loading, initi
               </div>
             </div>
             {org.id !== currentOrgId && (
-              <button onClick={() => onSwitch(org.id)} className="btn-secondary" disabled={loading}>
+              <button onClick={() => onSwitch(org.id)} className="btn-secondary btn-sm flex-shrink-0" disabled={loading}>
                 Switch
               </button>
             )}
             {org.id === currentOrgId && (
-              <span className="px-3 py-1 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 rounded-full text-sm font-medium">Current</span>
+              <span className="badge badge-success flex-shrink-0">Current</span>
             )}
           </div>
         </div>
@@ -345,37 +345,37 @@ function OrganizationTab({ organizations, currentOrgId, onSwitch, loading, initi
 function MembersTab({ members, userId, onInvite, onUpdate, onDelete, loading, initialLoading }: { members: Member[]; userId: string; onInvite: () => void; onUpdate: (id: string, data: any) => void; onDelete: (id: string) => void; loading: boolean; initialLoading: boolean }) {
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h3 className="font-semibold text-gray-900 dark:text-white">Organization Members</h3>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="font-semibold text-ink-900 dark:text-white">Organization Members</h3>
         <button onClick={onInvite} className="btn-primary" disabled={loading}>
           <PlusIcon /> Invite Member
         </button>
       </div>
 
       {initialLoading && members.length === 0 ? (
-        <div className="flex justify-center py-12"><PageSkeleton variant="settings" /></div>
+        <ModalSkeleton rows={3} />
       ) : (
         <div
           className={`space-y-3 transition-opacity ${loading ? 'opacity-60' : ''}`}
           aria-busy={loading || undefined}
         >
           {members.map((member) => (
-            <div key={member.id} className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg">
+            <div key={member.id} className="p-4 border border-ink-200 dark:border-ink-800 rounded-lg">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-center gap-4 min-w-0">
-                  <div className="w-10 h-10 rounded-full bg-primary-100 dark:bg-primary-900 flex items-center justify-center flex-shrink-0">
-                    <UserIcon className="w-5 h-5 text-primary-600 dark:text-primary-400" />
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="avatar h-10 w-10">
+                    <UserIcon className="w-5 h-5" />
                   </div>
                   <div className="min-w-0">
-                    <p className="font-medium text-gray-900 dark:text-white truncate">{member.name}</p>
-                    <p className="text-sm text-gray-500 dark:text-gray-400 truncate">{member.email}</p>
+                    <p className="font-medium text-ink-900 dark:text-white truncate">{member.name}</p>
+                    <p className="text-[13px] text-ink-500 dark:text-ink-400 truncate">{member.email}</p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
                   <select
                     value={member.role}
                     onChange={(e: Event) => onUpdate(member.id, { role: (e.currentTarget as HTMLSelectElement).value })}
-                    className="input w-auto text-sm py-1.5"
+                    className="input input-sm w-full sm:w-auto"
                     disabled={loading || member.user_id === userId}
                   >
                     <option value="admin">Admin</option>
@@ -387,7 +387,7 @@ function MembersTab({ members, userId, onInvite, onUpdate, onDelete, loading, in
                   <select
                     value={member.status}
                     onChange={(e: Event) => onUpdate(member.id, { status: (e.currentTarget as HTMLSelectElement).value })}
-                    className="input w-auto text-sm py-1.5"
+                    className="input input-sm flex-1 sm:w-auto sm:flex-none"
                     disabled={loading || member.user_id === userId}
                   >
                     <option value="active">Active</option>
@@ -395,7 +395,7 @@ function MembersTab({ members, userId, onInvite, onUpdate, onDelete, loading, in
                     <option value="suspended">Suspended</option>
                   </select>
                   {member.user_id !== userId && (
-                    <button onClick={() => onDelete(member.id)} className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-800 text-red-500" aria-label="Remove member" title="Remove">
+                    <button onClick={() => onDelete(member.id)} className="btn-icon h-8 w-8 text-red-600 hover:border-red-200 hover:bg-red-50 dark:text-red-400 dark:hover:border-red-500/30 dark:hover:bg-red-500/10" aria-label="Remove member" title="Remove">
                       <TrashIcon className="w-4 h-4" />
                     </button>
                   )}
@@ -404,7 +404,7 @@ function MembersTab({ members, userId, onInvite, onUpdate, onDelete, loading, in
             </div>
           ))}
           {members.length === 0 && (
-            <p className="text-center text-gray-500 dark:text-gray-400 py-8">No members yet. Invite your first member.</p>
+            <p className="text-center text-ink-500 dark:text-ink-400 py-8">No members yet. Invite your first member.</p>
           )}
         </div>
       )}

@@ -1,4 +1,5 @@
 import { ComponentChildren } from 'preact';
+import { useEffect, useId } from 'preact/hooks';
 
 interface ModalProps {
   isOpen: boolean;
@@ -10,31 +11,49 @@ interface ModalProps {
 }
 
 export function Modal({ isOpen, onClose, title, children, size = 'md', showClose = true }: ModalProps) {
+  useEffect(() => {
+    if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && showClose) {
+        onClose();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen, onClose, showClose]);
+
   if (!isOpen) return null;
 
   const sizeClasses = {
-    sm: 'max-w-md',
-    md: 'max-w-lg',
-    lg: 'max-w-2xl',
-    xl: 'max-w-4xl',
+    sm: 'sm:max-w-md',
+    md: 'sm:max-w-lg',
+    lg: 'sm:max-w-2xl',
+    xl: 'sm:max-w-4xl',
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div className="modal-overlay" onClick={showClose ? onClose : undefined} role="dialog" aria-modal="true" aria-labelledby="modal-title">
       <div className={`modal-content ${sizeClasses[size]}`} onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h2 id="modal-title" className="modal-title">{title}</h2>
+          <h2 id="modal-title" className="modal-title min-w-0 truncate">{title}</h2>
           {showClose && (
             <button
+              type="button"
               onClick={onClose}
-              className="-mr-1 rounded-md p-1.5 text-ink-400 transition-colors hover:bg-ink-100 hover:text-ink-700 dark:hover:bg-ink-800 dark:hover:text-ink-200"
+              className="-mr-1 flex-shrink-0 rounded-md p-1.5 text-ink-400 transition-colors hover:bg-ink-100 hover:text-ink-700 dark:hover:bg-ink-800 dark:hover:text-ink-200"
               aria-label="Close"
             >
               <XIcon className="w-[18px] h-[18px]" />
             </button>
           )}
         </div>
-        <div className="modal-body max-h-[74vh] overflow-y-auto">
+        <div className="modal-body max-h-[75vh] overflow-y-auto">
           {children}
         </div>
       </div>
@@ -47,13 +66,9 @@ function XIcon({ className }: { className?: string }) {
 }
 
 /* Form helper components for consistent styling */
-let fieldIdCounter = 0;
-function generateFieldId() {
-  return `field-${++fieldIdCounter}-${Math.random().toString(36).slice(2, 7)}`;
-}
-
 interface FormFieldProps {
   label: string;
+  htmlFor?: string;
   required?: boolean;
   hint?: string;
   error?: string;
@@ -61,8 +76,9 @@ interface FormFieldProps {
   className?: string;
 }
 
-export function FormField({ label, required, hint, error, children, className }: FormFieldProps) {
-  const fieldId = generateFieldId();
+export function FormField({ label, htmlFor, required, hint, error, children, className }: FormFieldProps) {
+  const generatedId = useId();
+  const fieldId = htmlFor || `field-${generatedId}`;
   const errorId = error ? `${fieldId}-error` : undefined;
   const hintId = hint && !error ? `${fieldId}-hint` : undefined;
   const describedBy = [errorId, hintId].filter(Boolean).join(' ') || undefined;
@@ -71,7 +87,7 @@ export function FormField({ label, required, hint, error, children, className }:
 
   return (
     <div className={`form-field ${className || ''}`}>
-      <label id={renderProps.labelId} className="form-label">
+      <label id={renderProps.labelId} htmlFor={htmlFor} className="form-label">
         {label}
         {required && <span className="form-required" aria-hidden="true">*</span>}
       </label>
@@ -129,7 +145,7 @@ export function Input({ prefix, error, className = '', ...props }: InputProps) {
     <div className="form-input-wrapper">
       {prefix && <span className="form-input-prefix">{prefix}</span>}
       <input
-        className={`form-input ${hasPrefix ? 'form-input-with-prefix' : ''} ${error ? 'border-red-300 dark:border-red-600 focus:ring-red-500' : ''} ${className}`}
+        className={`form-input ${hasPrefix ? 'form-input-with-prefix' : ''} ${error ? 'border-red-400 dark:border-red-500 focus:border-red-500 focus:ring-red-500/15' : ''} ${className}`}
         {...props}
       />
     </div>
@@ -144,7 +160,7 @@ interface SelectProps extends Omit<preact.SelectHTMLAttributes<HTMLSelectElement
 export function Select({ error, className = '', children, ...props }: SelectProps) {
   return (
     <select
-      className={`form-select ${error ? 'border-red-300 dark:border-red-600 focus:ring-red-500' : ''} ${className}`}
+      className={`form-select ${error ? 'border-red-400 dark:border-red-500 focus:border-red-500 focus:ring-red-500/15' : ''} ${className}`}
       {...props}
     >
       {children}
@@ -160,7 +176,7 @@ interface TextareaProps extends Omit<preact.TextareaHTMLAttributes<HTMLTextAreaE
 export function Textarea({ error, className = '', ...props }: TextareaProps) {
   return (
     <textarea
-      className={`form-textarea ${error ? 'border-red-300 dark:border-red-600 focus:ring-red-500' : ''} ${className}`}
+      className={`form-textarea ${error ? 'border-red-400 dark:border-red-500 focus:border-red-500 focus:ring-red-500/15' : ''} ${className}`}
       {...props}
     />
   );
@@ -173,13 +189,13 @@ interface CheckboxProps extends Omit<preact.InputHTMLAttributes<HTMLInputElement
 
 export function Checkbox({ label, className = '', ...props }: CheckboxProps) {
   return (
-    <label className="flex items-center gap-2 cursor-pointer">
+    <label className="flex cursor-pointer items-center gap-2 text-[13.5px] text-ink-700 dark:text-ink-200">
       <input
         type="checkbox"
-        className={`rounded border-gray-300 text-primary-600 focus:ring-primary-500 ${className}`}
+        className={`checkbox ${className}`}
         {...props}
       />
-      <span className="text-sm">{label}</span>
+      <span>{label}</span>
     </label>
   );
 }
@@ -196,16 +212,16 @@ export function RadioGroup({ name, value, onChange, options, className }: RadioG
   return (
     <div className={`flex flex-wrap gap-4 ${className || ''}`}>
       {options.map((opt) => (
-        <label key={opt.value} className="flex items-center gap-2 cursor-pointer">
+        <label key={opt.value} className="flex cursor-pointer items-center gap-2 text-[13.5px] text-ink-700 dark:text-ink-200">
           <input
             type="radio"
             name={name}
             value={opt.value}
             checked={value === opt.value}
             onChange={(e: Event) => onChange((e.currentTarget as HTMLInputElement).value)}
-            className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+            className="radio"
           />
-          {opt.label}
+          <span>{opt.label}</span>
         </label>
       ))}
     </div>

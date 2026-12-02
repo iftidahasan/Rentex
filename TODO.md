@@ -76,6 +76,33 @@
 
 ---
 
+## Global Responsive UI/UX Polish & Design Consistency Audit
+
+### Shared Tokens & CSS (`src/client/styles/index.css`)
+- [x] Unify height (`h-10` / `h-8` for `.input-sm`), width (`min-w-0 max-w-full`), and focus styling across text, search, number, date, select, and textarea inputs
+- [x] Apply custom chevron and `pr-9` consistently to `select.input`, `.select`, `.form-select` (light & dark mode)
+- [x] Prevent card/grid horizontal blowout (`min-w-0` on `.card`, `.stat-card`; `flex-wrap` on `.card-header`; responsive `.stat-value`)
+- [x] Position `.toast-container` above mobile bottom nav (`bottom-20 lg:bottom-4`) and add safe-area bottom padding in modals
+
+### Shared Components (`src/client/components/`)
+- [x] `Modal.tsx` & `ConfirmDialog.tsx` & `BottomSheet.tsx`: Escape-key/scroll-lock, stable `useId()`, unified `ink-*`/`brand-*` tokens, consistent header/body/footer spacing & radio/checkbox styling
+- [x] `Layout.tsx` & `MobileBottomNav.tsx`: tenant profile breadcrumb title, org-switcher chevron indicator, comfortable touch targets
+- [x] `InlineActionRow.tsx` & `MobileCardList.tsx`: fix table dropdown clipping (`fixed` viewport-aware menu), remove duplicate icon spacing, unified tokens
+- [x] `TenantOnboardingWizard.tsx` & `LoadingSpinner.tsx`: fix invisible step connector z-index, mobile review `<dl>` overflow, compact modal loading states
+
+### Page-Specific Responsive & Alignment Audit (`src/client/pages/`)
+- [x] `DashboardPage.tsx`: fix `UnitDrawer` `dl.grid` alignment (`space-y-*` vs `gap-*`), responsive period date picker, floor header wrapping
+- [x] `OccupancyDashboardPage.tsx` & `PropertiesPage.tsx` & `UnitsPage.tsx`: align `.toolbar`, page-header controls, and `UnitDetailModal` grid alignment
+- [x] `TenantsPage.tsx` & `TenantProfilePage.tsx`: fix 2-filter toolbar grid, broken template class strings, mobile stat-card clipping, filter selects
+- [x] `AgreementsPage.tsx` & `InvoicesPage.tsx` & `PaymentsPage.tsx` & `ExpensesPage.tsx`: unified modal forms, compact modal skeletons, consistent filter/table layout
+- [x] `ReportsPage.tsx` & `SettingsPage.tsx`: fix mobile stat-card clipping, right-align numeric report columns, unify Settings tabs & member selects
+
+### Verification
+- [x] Headless browser checks at 375px, 768px, 1440px (light & dark themes)
+- [x] `npm run check` (`typecheck`, `lint`, `vitest`, `build`) + Playwright UI tests
+
+---
+
 ## Status Legend
 - ✅ Complete
 - 🔄 In Progress

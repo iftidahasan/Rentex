@@ -318,8 +318,8 @@ export function DashboardPage() {
           </p>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
-          <div className="flex items-center gap-2 rounded-lg border border-ink-200 bg-white p-1 shadow-xs dark:border-ink-800 dark:bg-ink-900">
+        <div className="flex w-full flex-col items-start gap-3 sm:w-auto sm:flex-row sm:items-center">
+          <div className="flex w-full items-center gap-1 rounded-lg border border-ink-200 bg-white p-1 shadow-xs focus-within:border-brand-500 focus-within:ring-[3px] focus-within:ring-brand-500/15 dark:border-ink-800 dark:bg-ink-900 sm:w-auto">
             <span className="hidden pl-2 text-[11px] font-semibold uppercase tracking-wider text-ink-400 sm:inline">
               Period
             </span>
@@ -327,16 +327,16 @@ export function DashboardPage() {
               id="dashStartDate"
               type="date"
               aria-label="From date"
-              className="input input-sm w-[132px] border-0 bg-transparent px-2 shadow-none focus:ring-0 dark:bg-transparent"
+              className="input input-sm min-w-0 flex-1 border-0 bg-transparent px-2 shadow-none focus:ring-0 dark:bg-transparent sm:w-[144px] sm:flex-none"
               value={dateRange.startDate}
               onChange={(e: Event) => setDateRange(prev => ({ ...prev, startDate: (e.currentTarget as HTMLInputElement).value }))}
             />
-            <span className="text-ink-300 dark:text-ink-600">—</span>
+            <span className="flex-shrink-0 text-ink-300 dark:text-ink-600">—</span>
             <input
               id="dashEndDate"
               type="date"
               aria-label="To date"
-              className="input input-sm w-[132px] border-0 bg-transparent px-2 shadow-none focus:ring-0 dark:bg-transparent"
+              className="input input-sm min-w-0 flex-1 border-0 bg-transparent px-2 shadow-none focus:ring-0 dark:bg-transparent sm:w-[144px] sm:flex-none"
               value={dateRange.endDate}
               onChange={(e: Event) => setDateRange(prev => ({ ...prev, endDate: (e.currentTarget as HTMLInputElement).value }))}
             />
@@ -573,7 +573,7 @@ export function DashboardPage() {
 
       {/* Property/Building Selector Toolbar */}
       <div className="toolbar">
-        <div className="flex-1">
+        <div className="min-w-0 flex-1">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="form-group mb-0">
               <label htmlFor="dashProperty" className="label">Property</label>
@@ -621,7 +621,7 @@ export function DashboardPage() {
             </div>
           </div>
         </div>
-        <div className="flex items-center justify-end gap-2 pb-1.5 pl-1 text-[12px] text-ink-500 dark:text-ink-400">
+        <div className="flex flex-shrink-0 items-center justify-end gap-2 whitespace-nowrap pb-1.5 pl-1 text-[12px] text-ink-500 dark:text-ink-400">
           {dataLoading && <InlineRefreshing />}
           {data?.units.length ?? 0} unit{data?.units.length === 1 ? '' : 's'}
         </div>
@@ -664,12 +664,12 @@ export function DashboardPage() {
 
                 return (
                   <div key={floorKey} className="space-y-3">
-                    <div className="flex items-center justify-between px-1">
-                      <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                         <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-400 dark:text-ink-500">
                           {buildingName} · {floorLabel}
                         </span>
-                        <div className="flex items-center gap-2 text-[11px]">
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
                             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> {vacantCount}
                           </span>
@@ -928,7 +928,7 @@ function StatCard({
           <p className="stat-value">{value}</p>
           {trend && <p className="stat-hint mt-3">{trend}</p>}
         </div>
-        <span className={`stat-icon ${color} text-white`}>
+        <span className={`stat-icon ${color} text-white ring-0`}>
           <Icon className="h-4 w-4" />
         </span>
       </div>
@@ -1062,35 +1062,35 @@ function UnitDrawer({
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-6">
+        <div className="flex-1 overflow-y-auto p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-6">
           {/* Unit Info */}
           <div className="space-y-4">
-            <h4 className="font-medium text-gray-900 dark:text-white border-b border-ink-200 dark:border-ink-700 pb-2">
+            <h4 className="font-medium text-ink-900 dark:text-white border-b border-ink-200 dark:border-ink-700 pb-2">
               Unit Information
             </h4>
-            <dl className="space-y-3 text-sm grid grid-cols-2 gap-2">
-              <div>
-                <dt className="text-gray-500 dark:text-gray-400">Unit Type</dt>
-                <dd className="font-medium text-gray-900 dark:text-white capitalize">{unit.unit_type}</dd>
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+              <div className="min-w-0">
+                <dt className="text-ink-500 dark:text-ink-400">Unit Type</dt>
+                <dd className="font-medium text-ink-900 dark:text-white capitalize">{unit.unit_type}</dd>
               </div>
-              <div>
-                <dt className="text-gray-500 dark:text-gray-400">Monthly Rent</dt>
-                <dd className="font-medium text-gray-900 dark:text-white tabular-nums">{formatCurrency(unit.monthly_rent_paisa)}</dd>
+              <div className="min-w-0">
+                <dt className="text-ink-500 dark:text-ink-400">Monthly Rent</dt>
+                <dd className="money font-medium text-ink-900 dark:text-white">{formatCurrency(unit.monthly_rent_paisa)}</dd>
               </div>
-              <div>
-                <dt className="text-gray-500 dark:text-gray-400">Security Deposit</dt>
-                <dd className="font-medium text-gray-900 dark:text-white tabular-nums">{formatCurrency(unit.security_deposit_paisa)}</dd>
+              <div className="min-w-0">
+                <dt className="text-ink-500 dark:text-ink-400">Security Deposit</dt>
+                <dd className="money font-medium text-ink-900 dark:text-white">{formatCurrency(unit.security_deposit_paisa)}</dd>
               </div>
-              <div>
-                <dt className="text-gray-500 dark:text-gray-400">Current Status</dt>
-                <dd className="font-medium">
+              <div className="min-w-0">
+                <dt className="text-ink-500 dark:text-ink-400">Current Status</dt>
+                <dd className="mt-0.5 font-medium">
                   <span className={`badge ${status.badge}`}>{status.label}</span>
                 </dd>
               </div>
               {unit.rent_due_day && (
-                <div>
-                  <dt className="text-gray-500 dark:text-gray-400">Rent Due Day</dt>
-                  <dd className="font-medium text-gray-900 dark:text-white">{unit.rent_due_day}</dd>
+                <div className="min-w-0">
+                  <dt className="text-ink-500 dark:text-ink-400">Rent Due Day</dt>
+                  <dd className="font-medium text-ink-900 dark:text-white">{unit.rent_due_day}</dd>
                 </div>
               )}
               {unit.occupancy_status === 'occupied' && isOverdue && (
@@ -1107,21 +1107,21 @@ function UnitDrawer({
 
           {/* Location Hierarchy */}
           <div className="space-y-4">
-            <h4 className="font-medium text-gray-900 dark:text-white border-b border-ink-200 dark:border-ink-700 pb-2">
+            <h4 className="font-medium text-ink-900 dark:text-white border-b border-ink-200 dark:border-ink-700 pb-2">
               Location
             </h4>
-            <dl className="space-y-3 text-sm grid grid-cols-2 gap-2">
-              <div>
-                <dt className="text-gray-500 dark:text-gray-400">Property</dt>
-                <dd className="font-medium text-gray-900 dark:text-white truncate">{unit.property_name}</dd>
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+              <div className="min-w-0">
+                <dt className="text-ink-500 dark:text-ink-400">Property</dt>
+                <dd className="font-medium text-ink-900 dark:text-white break-words">{unit.property_name}</dd>
               </div>
-              <div>
-                <dt className="text-gray-500 dark:text-gray-400">Building</dt>
-                <dd className="font-medium text-gray-900 dark:text-white truncate">{unit.building_name}</dd>
+              <div className="min-w-0">
+                <dt className="text-ink-500 dark:text-ink-400">Building</dt>
+                <dd className="font-medium text-ink-900 dark:text-white break-words">{unit.building_name}</dd>
               </div>
-              <div>
-                <dt className="text-gray-500 dark:text-gray-400">Floor</dt>
-                <dd className="font-medium text-gray-900 dark:text-white">{unit.floor_label}</dd>
+              <div className="min-w-0">
+                <dt className="text-ink-500 dark:text-ink-400">Floor</dt>
+                <dd className="font-medium text-ink-900 dark:text-white">{unit.floor_label}</dd>
               </div>
             </dl>
           </div>
@@ -1129,41 +1129,41 @@ function UnitDrawer({
           {/* Tenant Info (if occupied) */}
           {unit.occupancy_status === 'occupied' && unit.tenant_name && (
             <div className="space-y-4 p-4 bg-emerald-50 dark:bg-emerald-500/10 rounded-lg border border-emerald-200 dark:border-emerald-500/20">
-              <h4 className="font-medium text-gray-900 dark:text-white flex items-center gap-2">
+              <h4 className="font-medium text-ink-900 dark:text-white flex items-center gap-2">
                 <UserIcon className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
                 Current Tenant
               </h4>
-              <dl className="space-y-2 text-sm grid grid-cols-2 gap-2">
-                <div>
-                  <dt className="text-gray-500 dark:text-gray-400">Name</dt>
-                  <dd className="font-medium text-gray-900 dark:text-white">{unit.tenant_name}</dd>
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm">
+                <div className="min-w-0">
+                  <dt className="text-ink-500 dark:text-ink-400">Name</dt>
+                  <dd className="font-medium text-ink-900 dark:text-white break-words">{unit.tenant_name}</dd>
                 </div>
                 {unit.tenant_phone && (
-                  <div>
-                    <dt className="text-gray-500 dark:text-gray-400">Phone</dt>
-                    <dd className="font-medium text-gray-900 dark:text-white">{unit.tenant_phone}</dd>
+                  <div className="min-w-0">
+                    <dt className="text-ink-500 dark:text-ink-400">Phone</dt>
+                    <dd className="font-medium text-ink-900 dark:text-white break-words">{unit.tenant_phone}</dd>
                   </div>
                 )}
                 {unit.agreement_id && unit.start_date && (
-                  <div>
-                    <dt className="text-gray-500 dark:text-gray-400">Agreement Start</dt>
-                    <dd className="font-medium text-gray-900 dark:text-white">{formatDate(unit.start_date)}</dd>
+                  <div className="min-w-0">
+                    <dt className="text-ink-500 dark:text-ink-400">Agreement Start</dt>
+                    <dd className="font-medium text-ink-900 dark:text-white">{formatDate(unit.start_date)}</dd>
                   </div>
                 )}
                 {unit.agreement_id && unit.end_date && (
-                  <div>
-                    <dt className="text-gray-500 dark:text-gray-400">Agreement End</dt>
-                    <dd className="font-medium text-gray-900 dark:text-white">{formatDate(unit.end_date)}</dd>
+                  <div className="min-w-0">
+                    <dt className="text-ink-500 dark:text-ink-400">Agreement End</dt>
+                    <dd className="font-medium text-ink-900 dark:text-white">{formatDate(unit.end_date)}</dd>
                   </div>
                 )}
                 {unit.rent_due_day && (
-                  <div>
-                    <dt className="text-gray-500 dark:text-gray-400">Rent Due Day</dt>
-                    <dd className="font-medium text-gray-900 dark:text-white">{unit.rent_due_day}</dd>
+                  <div className="min-w-0">
+                    <dt className="text-ink-500 dark:text-ink-400">Rent Due Day</dt>
+                    <dd className="font-medium text-ink-900 dark:text-white">{unit.rent_due_day}</dd>
                   </div>
                 )}
               </dl>
-              <div className="flex flex-col sm:flex-row gap-2 pt-2 border-t border-emerald-200 dark:border-emerald-500/20">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2 pt-3 border-t border-emerald-200 dark:border-emerald-500/20">
                 <button
                   type="button"
                   className="btn-secondary text-sm"
@@ -1219,7 +1219,7 @@ function UnitDrawer({
               <p className="text-sm text-gray-700 dark:text-gray-300">
                 This unit is currently vacant and ready for a new tenant.
               </p>
-              <div className="flex flex-col sm:flex-row gap-2 pt-2 border-t border-blue-200 dark:border-blue-500/20">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2 pt-3 border-t border-blue-200 dark:border-blue-500/20">
                 <button
                   type="button"
                   className="btn-primary text-sm"

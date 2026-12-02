@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'preact/hooks';
+import { useState, useEffect, useRef } from 'preact/hooks';
 import type { ComponentChildren, JSX } from 'preact';
 import { useAuth } from '../hooks/useAuth';
 import { authApi } from '../utils/api';
@@ -313,7 +313,7 @@ export function Layout({ children }: { children: ComponentChildren }) {
   }
 
   const currentOrg = organizations.find((org) => org.id === user?.organization_id);
-  const pageTitle = pageTitles[currentPath] || 'Workspace';
+  const pageTitle = pageTitles[currentPath] || (currentPath.startsWith('/tenants/') ? 'Tenant Profile' : 'Workspace');
 
   const isActive = (path: string) =>
     currentPath === path || (path !== '/' && currentPath.startsWith(path));
@@ -409,19 +409,22 @@ export function Layout({ children }: { children: ComponentChildren }) {
               <label htmlFor="orgSwitcher" className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.14em] text-white/35">
                 Organization
               </label>
-              <select
-                id="orgSwitcher"
-                className="w-full cursor-pointer appearance-none rounded-md border border-white/10 bg-white/[0.06] px-2.5 py-1.5 text-[12.5px] text-white/90 focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
-                value={user?.organization_id}
-                onChange={(e: Event) => handleSwitchOrg((e.currentTarget as HTMLSelectElement).value)}
-                disabled={orgLoading}
-              >
-                {organizations.map((org) => (
-                  <option key={org.id} value={org.id} className="bg-ink-900 text-white">
-                    {org.name} · {org.type === 'individual_landlord' ? 'Landlord' : 'Management'}
-                  </option>
-                ))}
-              </select>
+              <div className="relative">
+                <select
+                  id="orgSwitcher"
+                  className="w-full cursor-pointer appearance-none rounded-md border border-white/10 bg-white/[0.06] py-1.5 pl-2.5 pr-8 text-[12.5px] text-white/90 focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+                  value={user?.organization_id}
+                  onChange={(e: Event) => handleSwitchOrg((e.currentTarget as HTMLSelectElement).value)}
+                  disabled={orgLoading}
+                >
+                  {organizations.map((org) => (
+                    <option key={org.id} value={org.id} className="bg-ink-900 text-white">
+                      {org.name} · {org.type === 'individual_landlord' ? 'Landlord' : 'Management'}
+                    </option>
+                  ))}
+                </select>
+                <ChevronIcon className="pointer-events-none absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-white/45" />
+              </div>
             </div>
           ) : null}
 

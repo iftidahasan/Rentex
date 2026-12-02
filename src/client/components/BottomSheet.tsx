@@ -98,7 +98,7 @@ export function BottomSheet({
   return (
     <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-labelledby="bottom-sheet-title">
       <div
-        className="absolute inset-0 bg-black/50 backdrop-blur-sm transition-opacity"
+        className="absolute inset-0 bg-ink-950/50 backdrop-blur-[2px] transition-opacity"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -110,35 +110,33 @@ export function BottomSheet({
       >
         <div
           ref={contentRef}
-          className={`${sizeClasses[size]} bg-white dark:bg-gray-800 rounded-t-2xl shadow-2xl transform transition-transform duration-200 animate-slide-up`}
+          className={`${sizeClasses[size]} flex flex-col overflow-hidden rounded-t-2xl border-t border-ink-200 bg-white shadow-pop transform transition-transform duration-200 animate-slide-up dark:border-ink-800 dark:bg-ink-900`}
         >
           {showHandle && (
-            <div className="flex justify-center pt-3 pb-2">
-              <div className="w-10 h-1 bg-gray-300 dark:bg-gray-600 rounded-full" aria-hidden="true" />
+            <div className="flex flex-shrink-0 justify-center pb-2 pt-3">
+              <div className="h-1 w-8 rounded-full bg-ink-300 dark:bg-ink-700" aria-hidden="true" />
             </div>
           )}
 
-          <div className="px-4 pb-2 flex items-center justify-between border-b border-gray-200 dark:border-gray-700">
-            <h2 id="bottom-sheet-title" className="text-lg font-semibold text-gray-900 dark:text-white">
+          <div className="modal-header flex-shrink-0 py-3">
+            <h2 id="bottom-sheet-title" className="modal-title truncate">
               {title}
             </h2>
             {showCloseButton && (
               <button
+                type="button"
                 onClick={onClose}
-                className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+                className="-mr-1 rounded-md p-1.5 text-ink-400 transition-colors hover:bg-ink-100 hover:text-ink-700 dark:hover:bg-ink-800 dark:hover:text-ink-200"
                 aria-label="Close"
               >
-                <CloseIcon className="w-5 h-5" />
+                <CloseIcon className="h-[18px] w-[18px]" />
               </button>
             )}
           </div>
 
-          <div className="p-4 overflow-y-auto">
+          <div className="flex-1 overflow-y-auto px-5 py-4 safe-area-bottom">
             {children}
           </div>
-
-          {/* Safe area inset for mobile */}
-          <div className="pb-safe" />
         </div>
       </div>
     </div>
@@ -185,26 +183,27 @@ export function ResponsiveModal({ isOpen, onClose, title, children, size = 'md' 
   if (!isOpen) return null;
 
   const sizeClasses = {
-    sm: 'max-w-md',
-    md: 'max-w-lg',
-    lg: 'max-w-2xl',
-    xl: 'max-w-4xl',
+    sm: 'sm:max-w-md',
+    md: 'sm:max-w-lg',
+    lg: 'sm:max-w-2xl',
+    xl: 'sm:max-w-4xl',
   };
 
   return (
     <div className="modal-overlay" onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="modal-title">
       <div className={`modal-content ${sizeClasses[size]}`} onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h2 id="modal-title" className="modal-title">{title}</h2>
+          <h2 id="modal-title" className="modal-title min-w-0 truncate">{title}</h2>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+            className="-mr-1 flex-shrink-0 rounded-md p-1.5 text-ink-400 transition-colors hover:bg-ink-100 hover:text-ink-700 dark:hover:bg-ink-800 dark:hover:text-ink-200"
             aria-label="Close"
           >
-            <CloseIcon className="w-5 h-5" />
+            <CloseIcon className="h-[18px] w-[18px]" />
           </button>
         </div>
-        <div className="modal-body max-h-[70vh] overflow-y-auto">
+        <div className="modal-body max-h-[75vh] overflow-y-auto">
           {children}
         </div>
       </div>

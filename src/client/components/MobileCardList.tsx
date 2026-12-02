@@ -87,13 +87,13 @@ export function MobileCardList<T>({
             <div className="p-4">{renderCard(item, index)}</div>
 
             {(primaryAction || secondaryActions || expandContent) && (
-              <div className="flex items-center justify-end gap-1.5 border-t border-ink-100 bg-ink-50/50 px-3 py-2 dark:border-ink-800 dark:bg-ink-950/40">
+              <div className="flex items-center justify-end gap-2 border-t border-ink-100 bg-ink-50/50 px-3 py-2 dark:border-ink-800 dark:bg-ink-950/40">
                 {primary && (
                   <button
                     type="button"
                     onClick={primaryConfig?.onClick}
                     disabled={!primaryConfig?.onClick}
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-ink-200 bg-white text-ink-600 transition-colors hover:bg-ink-50 hover:text-ink-900 disabled:cursor-default disabled:hover:bg-white disabled:hover:text-ink-600 dark:border-ink-700 dark:bg-ink-800 dark:text-ink-300 dark:hover:bg-ink-700 dark:hover:text-white dark:disabled:hover:bg-ink-800 dark:disabled:hover:text-ink-300 [&>svg]:h-[18px] [&>svg]:w-[18px]"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-ink-200 bg-white text-ink-600 transition-colors hover:bg-ink-50 hover:text-ink-900 disabled:cursor-default disabled:hover:bg-white disabled:hover:text-ink-600 dark:border-ink-700 dark:bg-ink-800 dark:text-ink-300 dark:hover:bg-ink-700 dark:hover:text-white dark:disabled:hover:bg-ink-800 dark:disabled:hover:text-ink-300 [&>svg]:h-[18px] [&>svg]:w-[18px]"
                     aria-label={primaryConfig?.ariaLabel || 'Primary action'}
                   >
                     {primaryConfig ? primaryConfig.content : primary}
@@ -109,7 +109,7 @@ export function MobileCardList<T>({
                   <button
                     type="button"
                     onClick={() => setExpandedId(isExpanded ? null : itemId)}
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-ink-200 bg-white text-ink-600 transition-colors hover:bg-ink-50 hover:text-ink-900 dark:border-ink-700 dark:bg-ink-800 dark:text-ink-300 dark:hover:bg-ink-700 dark:hover:text-white"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-ink-200 bg-white text-ink-600 transition-colors hover:bg-ink-50 hover:text-ink-900 dark:border-ink-700 dark:bg-ink-800 dark:text-ink-300 dark:hover:bg-ink-700 dark:hover:text-white"
                     aria-label={isExpanded ? 'Collapse' : 'Expand'}
                     aria-expanded={isExpanded}
                   >
@@ -142,15 +142,23 @@ interface MobileActionMenuProps {
   onClose: () => void;
 }
 
-function MobileActionMenu({ actions, onClose }: MobileActionMenuProps) {
+function MobileActionMenu({ actions, onClose: _onClose }: MobileActionMenuProps) {
   const [open, setOpen] = useState(false);
+  const [openDownward, setOpenDownward] = useState(false);
   const [focusedIndex, setFocusedIndex] = useState(-1);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (open && menuRef.current && !menuRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        open &&
+        menuRef.current &&
+        !menuRef.current.contains(target) &&
+        (!triggerRef.current || !triggerRef.current.contains(target))
+      ) {
         setOpen(false);
         setFocusedIndex(-1);
       }
@@ -164,6 +172,14 @@ function MobileActionMenu({ actions, onClose }: MobileActionMenuProps) {
       itemRefs.current[focusedIndex]?.focus();
     }
   }, [open, focusedIndex]);
+
+  const toggleMenu = () => {
+    if (!open && triggerRef.current) {
+      const rect = triggerRef.current.getBoundingClientRect();
+      setOpenDownward(rect.top < 200);
+    }
+    setOpen(!open);
+  };
 
   const handleKeyDown = (e: KeyboardEvent) => {
     switch (e.key) {
@@ -200,10 +216,11 @@ function MobileActionMenu({ actions, onClose }: MobileActionMenuProps) {
   return (
     <div className="relative">
       <button
+        ref={triggerRef}
         type="button"
-        onClick={() => setOpen(!open)}
+        onClick={toggleMenu}
         onKeyDown={handleKeyDown}
-        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-ink-200 bg-white text-ink-600 transition-colors hover:bg-ink-50 hover:text-ink-900 dark:border-ink-700 dark:bg-ink-800 dark:text-ink-300 dark:hover:bg-ink-700 dark:hover:text-white"
+        className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-ink-200 bg-white text-ink-600 transition-colors hover:bg-ink-50 hover:text-ink-900 dark:border-ink-700 dark:bg-ink-800 dark:text-ink-300 dark:hover:bg-ink-700 dark:hover:text-white"
         aria-label="More actions"
         aria-expanded={open}
         aria-haspopup="menu"
@@ -213,7 +230,9 @@ function MobileActionMenu({ actions, onClose }: MobileActionMenuProps) {
       {open && (
         <div
           ref={menuRef}
-          className="absolute bottom-full right-0 z-20 mb-1 min-w-[168px] overflow-hidden rounded-lg border border-ink-200 bg-white py-1 shadow-pop animate-scale-in dark:border-ink-700 dark:bg-ink-900"
+          className={`absolute right-0 z-30 min-w-[176px] overflow-hidden rounded-lg border border-ink-200 bg-white py-1 shadow-pop animate-scale-in dark:border-ink-700 dark:bg-ink-900 ${
+            openDownward ? 'top-full mt-1' : 'bottom-full mb-1'
+          }`}
           role="menu"
           onKeyDown={handleKeyDown}
         >
@@ -225,7 +244,7 @@ function MobileActionMenu({ actions, onClose }: MobileActionMenuProps) {
               onClick={() => { action.onClick(); setOpen(false); setFocusedIndex(-1); }}
               onMouseEnter={() => setFocusedIndex(i)}
               className={`
-                flex w-full items-center gap-2 px-3 py-2 text-left text-[12.5px] transition-colors
+                flex min-h-[40px] w-full items-center gap-2.5 px-3 py-2 text-left text-[13px] transition-colors
                 ${action.danger ? 'text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10' : 'text-ink-700 hover:bg-ink-50 dark:text-ink-200 dark:hover:bg-ink-800'}
                 ${focusedIndex === i ? 'bg-ink-50 dark:bg-ink-800' : ''}
                 ${action.className || ''}
@@ -233,8 +252,8 @@ function MobileActionMenu({ actions, onClose }: MobileActionMenuProps) {
               role="menuitem"
               tabIndex={focusedIndex === i ? 0 : -1}
             >
-              {action.icon && <span className="mr-2 inline-block h-4 w-4 text-ink-400 [&>svg]:h-4 [&>svg]:w-4" dangerouslySetInnerHTML={{ __html: action.icon }} />}
-              {action.label}
+              {action.icon && <span className="inline-block h-4 w-4 flex-shrink-0 text-ink-400 [&>svg]:h-4 [&>svg]:w-4" dangerouslySetInnerHTML={{ __html: action.icon }} />}
+              <span className="truncate">{action.label}</span>
             </button>
           ))}
         </div>

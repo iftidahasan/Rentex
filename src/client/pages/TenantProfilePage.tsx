@@ -313,8 +313,8 @@ export function TenantProfilePage() {
     <div className="space-y-6" aria-busy={loading || undefined}>
       {/* Header */}
       <div className="page-header flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-3 mb-2">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2.5 mb-2">
             <h1 className="page-title">{tenant.name}</h1>
             <span className={`badge ${getStatusBadge(tenant.status)}`}>{tenant.status}</span>
             {loading && <InlineRefreshing />}
@@ -366,18 +366,18 @@ export function TenantProfilePage() {
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-4 text-right sm:text-left">
-              <div>
-                <p className="text-sm text-ink-500 dark:text-ink-400">Monthly Rent</p>
-                <p className="money text-xl font-bold text-ink-900 dark:text-white">{formatCurrency(activeAgreement.monthly_rent_paisa)}</p>
+            <div className="grid grid-cols-3 gap-3 text-left sm:flex sm:items-center sm:gap-6">
+              <div className="min-w-0">
+                <p className="text-[12px] text-ink-500 dark:text-ink-400">Monthly Rent</p>
+                <p className="money text-[15px] sm:text-xl font-bold text-ink-900 dark:text-white">{formatCurrency(activeAgreement.monthly_rent_paisa)}</p>
               </div>
-              <div>
-                <p className="text-sm text-ink-500 dark:text-ink-400">Due Day</p>
-                <p className="font-semibold text-ink-900 dark:text-white">{activeAgreement.rent_due_day}</p>
+              <div className="min-w-0">
+                <p className="text-[12px] text-ink-500 dark:text-ink-400">Due Day</p>
+                <p className="text-[15px] sm:text-base font-semibold text-ink-900 dark:text-white">{activeAgreement.rent_due_day}</p>
               </div>
-              <div>
-                <p className="text-sm text-ink-500 dark:text-ink-400">Deposit</p>
-                <p className="font-semibold text-ink-900 dark:text-white">{formatCurrency(activeAgreement.security_deposit_paisa)}</p>
+              <div className="min-w-0">
+                <p className="text-[12px] text-ink-500 dark:text-ink-400">Deposit</p>
+                <p className="money text-[15px] sm:text-base font-semibold text-ink-900 dark:text-white">{formatCurrency(activeAgreement.security_deposit_paisa)}</p>
               </div>
             </div>
           </div>
@@ -449,7 +449,7 @@ export function TenantProfilePage() {
                       </td>
                       <td className="money text-right">{formatCurrency(item.depositRequired)}</td>
                       <td className="money text-right">{formatCurrency(item.depositReceived)}</td>
-                      <td className="money text-right font-medium {item.depositOutstanding > 0 ? 'text-red-600' : ''}">{formatCurrency(item.depositOutstanding)}</td>
+                      <td className={`money text-right font-medium ${item.depositOutstanding > 0 ? 'text-red-600 dark:text-red-400' : ''}`}>{formatCurrency(item.depositOutstanding)}</td>
                       <td><span className={`badge ${item.depositStatus === 'paid' ? 'badge-success' : item.depositStatus === 'partial' ? 'badge-warning' : 'badge-gray'}`}>{item.depositStatus}</span></td>
                       <td>
                         <div className="flex flex-col gap-1">
@@ -539,7 +539,7 @@ export function TenantProfilePage() {
             <select
               value={transactionFilter}
               onChange={(e: Event) => setTransactionFilter((e.currentTarget as HTMLSelectElement).value as TransactionFilter)}
-              className="input input-sm w-auto"
+              className="input input-sm w-full sm:w-auto"
             >
               <option value="all">All Types</option>
               <option value="invoice">Invoices</option>
@@ -549,14 +549,14 @@ export function TenantProfilePage() {
             <select
               value={dateFilter}
               onChange={(e: Event) => setDateFilter((e.currentTarget as HTMLSelectElement).value as DateRangeFilter)}
-              className="input input-sm w-auto"
+              className="input input-sm w-full sm:w-auto"
             >
               <option value="all">All Time</option>
               <option value="30d">Last 30 Days</option>
               <option value="90d">Last 90 Days</option>
               <option value="1y">Last Year</option>
             </select>
-            <span className="text-[11px] text-ink-500 dark:text-ink-400">{filteredTransactions.length} transactions</span>
+            <span className="text-[11px] text-ink-500 dark:text-ink-400 whitespace-nowrap">{filteredTransactions.length} transactions</span>
           </div>
         </div>
         <div className="card-body p-0">
@@ -593,7 +593,7 @@ export function TenantProfilePage() {
                         {tx.type === 'invoice' && (
                           <>
                             <div className="money text-[12.5px]">{formatCurrency(tx.paidPaisa || 0)} paid</div>
-                            <div className="money text-[12.5px] {tx.outstandingPaisa && tx.outstandingPaisa > 0 ? 'text-red-600' : ''}">{formatCurrency(tx.outstandingPaisa || 0)} outstanding</div>
+                            <div className={`money text-[12.5px] ${tx.outstandingPaisa && tx.outstandingPaisa > 0 ? 'text-red-600 dark:text-red-400' : ''}`}>{formatCurrency(tx.outstandingPaisa || 0)} outstanding</div>
                           </>
                         )}
                         {tx.type === 'rent_payment' && (
@@ -776,15 +776,13 @@ function StatCard({
 }) {
   return (
     <div className="stat-card">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="stat-label">{label}</p>
-          <p className="stat-value">{value}</p>
-        </div>
-        <span className={`stat-icon ${color} text-white`}>
-          <Icon className="h-4 w-4" />
+      <div className="flex items-center justify-between gap-2">
+        <p className="stat-label truncate">{label}</p>
+        <span className={`stat-icon h-7 w-7 sm:h-8 sm:w-8 ${color} text-white ring-0`}>
+          <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
         </span>
       </div>
+      <p className="stat-value text-[17px] sm:text-[22px]">{value}</p>
     </div>
   );
 }

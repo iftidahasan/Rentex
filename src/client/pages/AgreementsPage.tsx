@@ -215,7 +215,7 @@ export function AgreementsPage() {
 
       {/* Filters */}
       <div className="toolbar">
-        <div className="flex-1">
+        <div className="min-w-0 flex-1">
           <div className="form-group w-full sm:max-w-[260px]">
             <label htmlFor="status" className="label">Status</label>
             <select id="status" className="input" value={filters.status} onChange={(e: Event) => setFilters({ ...filters, status: (e.currentTarget as HTMLSelectElement).value })}>
@@ -227,7 +227,7 @@ export function AgreementsPage() {
             </select>
           </div>
         </div>
-        <div className="flex items-center justify-end gap-2 pb-1.5 pl-1 text-[12px] text-ink-500 dark:text-ink-400">
+        <div className="flex flex-shrink-0 items-center justify-end gap-2 whitespace-nowrap pb-1.5 pl-1 text-[12px] text-ink-500 dark:text-ink-400">
           {refreshing ? <InlineRefreshing /> : initialLoading ? 'Loading…' : `${agreements.length} agreement${agreements.length === 1 ? '' : 's'}`}
         </div>
       </div>
@@ -436,7 +436,7 @@ export function AgreementsPage() {
             <label htmlFor="notes" className="label">Notes</label>
             <textarea id="notes" className="input" rows={2} value={agreementForm.notes} onChange={(e: Event) => setAgreementForm({ ...agreementForm, notes: (e.currentTarget as HTMLTextAreaElement).value })} placeholder="Internal notes..." />
           </div>
-          <div className="flex justify-end gap-3 pt-4">
+          <div className="form-actions">
             <button type="button" onClick={() => setShowModal(false)} className="btn-secondary">Cancel</button>
             <button type="submit" className="btn-primary" disabled={!editingAgreement && (vacantUnits.length === 0 || tenants.length === 0)}>{editingAgreement ? 'Update' : 'Create'}</button>
           </div>

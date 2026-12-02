@@ -304,7 +304,7 @@ export function ReportsPage() {
 
       {/* Date Range & Filters */}
       <div className="toolbar">
-        <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid min-w-0 flex-1 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="form-group min-w-0">
             <label htmlFor="startDate" className="label">From</label>
             <input id="startDate" type="date" className="input" value={dateRange.startDate} onChange={(e: Event) => setDateRange((prev) => ({ ...prev, startDate: (e.currentTarget as HTMLInputElement).value }))} />
@@ -328,7 +328,11 @@ export function ReportsPage() {
             </select>
           </div>
         </div>
-        {activeLoading && activeHasData && <InlineRefreshing label="Updating report…" />}
+        {activeLoading && activeHasData && (
+          <div className="flex flex-shrink-0 items-center justify-end pb-1.5 pl-1">
+            <InlineRefreshing label="Updating report…" />
+          </div>
+        )}
       </div>
 
       {/* Tabs */}
@@ -360,7 +364,7 @@ export function ReportsPage() {
         </div>
 
         <div
-          className={`p-5 transition-opacity ${activeLoading && activeHasData ? 'opacity-60' : ''}`}
+          className={`p-4 sm:p-5 transition-opacity ${activeLoading && activeHasData ? 'opacity-60' : ''}`}
           role="tabpanel"
           aria-busy={activeLoading || undefined}
         >
@@ -378,13 +382,13 @@ function PropertyReportView({ report, loading }: { report: any; loading: boolean
   if (!report) {
     return loading
       ? <DataSectionLoading variant="table" columns={5} rows={6} />
-      : <p className="text-center text-gray-500 dark:text-gray-400 py-12">Select date range to generate report</p>;
+      : <p className="py-12 text-center text-ink-500 dark:text-ink-400">Select date range to generate report</p>;
   }
 
   return (
     <div className="space-y-6">
       {/* Summary Cards */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatCard label="Rent Billed" value={formatCurrency(report.totals.rentBilled)} color="bg-emerald-500" />
         <StatCard label="Collected" value={formatCurrency(report.totals.paymentsCollected)} color="bg-teal-500" />
         <StatCard label="Expenses" value={formatCurrency(report.totals.expenses)} color="bg-orange-500" />
@@ -395,12 +399,12 @@ function PropertyReportView({ report, loading }: { report: any; loading: boolean
       {report.report.map((propReport: any) => (
         <div key={propReport.property.id} className="card overflow-hidden">
           <div className="card-header">
-            <div>
-              <h3 className="card-title">{propReport.property.name}</h3>
-              <p className="card-subtitle">{propReport.property.address}</p>
+            <div className="min-w-0">
+              <h3 className="card-title truncate">{propReport.property.name}</h3>
+              <p className="card-subtitle truncate">{propReport.property.address}</p>
             </div>
           </div>
-          <div className="p-4">
+          <div className="p-3.5 sm:p-4">
             <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
               <StatCard label="Rent billed" value={formatCurrency(propReport.summary.rentBilled)} color="bg-blue-500" />
               <StatCard label="Collected" value={formatCurrency(propReport.summary.paymentsCollected)} color="bg-green-500" />
@@ -461,12 +465,12 @@ function TenantReportView({ report, loading }: { report: any; loading: boolean }
   if (!report) {
     return loading
       ? <DataSectionLoading variant="table" columns={6} rows={6} />
-      : <p className="text-center text-gray-500 dark:text-gray-400 py-12">Select date range to generate report</p>;
+      : <p className="py-12 text-center text-ink-500 dark:text-ink-400">Select date range to generate report</p>;
   }
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatCard label="Rent Billed" value={formatCurrency(report.totals.rentBilled)} color="bg-emerald-500" />
         <StatCard label="Collected" value={formatCurrency(report.totals.paymentsCollected)} color="bg-teal-500" />
         <StatCard label="Outstanding" value={formatCurrency(report.totals.outstanding)} color="bg-red-500" />
@@ -479,24 +483,24 @@ function TenantReportView({ report, loading }: { report: any; loading: boolean }
             <tr>
               <th>Tenant</th>
               <th>Unit</th>
-              <th>Monthly Rent</th>
-              <th>Invoices</th>
-              <th>Paid</th>
-              <th>Outstanding</th>
+              <th className="text-right">Monthly Rent</th>
+              <th className="text-right">Invoices</th>
+              <th className="text-right">Paid</th>
+              <th className="text-right">Outstanding</th>
             </tr>
           </thead>
           <tbody>
             {report.report.map((tenant: any) => (
               <tr key={tenant.tenant.id}>
                 <td>
-                  <div className="font-medium">{tenant.tenant.name}</div>
-                  <div className="text-sm text-gray-500 dark:text-gray-400">{tenant.tenant.phone}</div>
+                  <div className="cell-primary">{tenant.tenant.name}</div>
+                  <div className="cell-muted">{tenant.tenant.phone}</div>
                 </td>
                 <td>{tenant.tenant.unit_number}</td>
-                <td>{formatCurrency(tenant.tenant.monthly_rent_paisa)}</td>
-                <td>{tenant.summary.invoiceCount}</td>
-                <td>{formatCurrency(tenant.summary.paymentsCollected)}</td>
-                <td className={tenant.summary.outstanding > 0 ? 'text-red-600 dark:text-red-400 font-medium' : 'text-green-600 dark:text-green-400'}>
+                <td className="money whitespace-nowrap text-right">{formatCurrency(tenant.tenant.monthly_rent_paisa)}</td>
+                <td className="money text-right">{tenant.summary.invoiceCount}</td>
+                <td className="money whitespace-nowrap text-right">{formatCurrency(tenant.summary.paymentsCollected)}</td>
+                <td className={`money whitespace-nowrap text-right font-medium ${tenant.summary.outstanding > 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
                   {formatCurrency(tenant.summary.outstanding)}
                 </td>
               </tr>
@@ -534,12 +538,12 @@ function MonthlyReportView({ report, loading }: { report: any; loading: boolean 
   if (!report) {
     return loading
       ? <DataSectionLoading variant="table" columns={5} rows={6} />
-      : <p className="text-center text-gray-500 dark:text-gray-400 py-12">Select date range to generate report</p>;
+      : <p className="py-12 text-center text-ink-500 dark:text-ink-400">Select date range to generate report</p>;
   }
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatCard label="Total Rent Billed" value={formatCurrency(report.totals.rentBilled)} color="bg-emerald-500" />
         <StatCard label="Total Collected" value={formatCurrency(report.totals.paymentsCollected)} color="bg-teal-500" />
         <StatCard label="Total Expenses" value={formatCurrency(report.totals.expenses)} color="bg-orange-500" />
@@ -551,20 +555,20 @@ function MonthlyReportView({ report, loading }: { report: any; loading: boolean 
           <thead>
             <tr>
               <th>Month</th>
-              <th>Rent Billed</th>
-              <th>Collected</th>
-              <th>Expenses</th>
-              <th>Net Income</th>
+              <th className="text-right">Rent Billed</th>
+              <th className="text-right">Collected</th>
+              <th className="text-right">Expenses</th>
+              <th className="text-right">Net Income</th>
             </tr>
           </thead>
           <tbody>
             {report.months.map((month: any) => (
               <tr key={month.month}>
-                <td className="font-medium">{month.monthName}</td>
-                <td>{formatCurrency(month.rentBilled)}</td>
-                <td>{formatCurrency(month.paymentsCollected)}</td>
-                <td>{formatCurrency(month.expenses)}</td>
-                <td className={`font-medium ${month.netIncome >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+                <td className="cell-primary">{month.monthName}</td>
+                <td className="money whitespace-nowrap text-right">{formatCurrency(month.rentBilled)}</td>
+                <td className="money whitespace-nowrap text-right">{formatCurrency(month.paymentsCollected)}</td>
+                <td className="money whitespace-nowrap text-right">{formatCurrency(month.expenses)}</td>
+                <td className={`money whitespace-nowrap text-right font-medium ${month.netIncome >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
                   {formatCurrency(month.netIncome)}
                 </td>
               </tr>
@@ -606,23 +610,23 @@ function OwnerStatementView({ statement, loading }: { statement: any; loading: b
   if (!statement) {
     return loading
       ? <DataSectionLoading variant="table" columns={4} rows={6} />
-      : <p className="text-center text-gray-500 dark:text-gray-400 py-12">Select an owner and date range</p>;
+      : <p className="py-12 text-center text-ink-500 dark:text-ink-400">Select an owner and date range</p>;
   }
 
   return (
     <div className="space-y-6">
-      <div className="card p-6">
+      <div className="card p-4 sm:p-5">
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <h3 className="text-xl font-bold text-gray-900 dark:text-white">{statement.owner.name}</h3>
-            <p className="text-gray-500 dark:text-gray-400">{statement.owner.phone} · {statement.owner.email || 'No email'}</p>
+          <div className="min-w-0">
+            <h3 className="text-lg font-semibold text-ink-900 dark:text-white">{statement.owner.name}</h3>
+            <p className="text-[13px] text-ink-500 dark:text-ink-400">{statement.owner.phone} · {statement.owner.email || 'No email'}</p>
           </div>
           <div className="sm:text-right">
-            <p className="text-sm text-gray-500 dark:text-gray-400">Statement Period</p>
-            <p className="font-medium">{formatDate(statement.period.startDate)} - {formatDate(statement.period.endDate)}</p>
+            <p className="text-[12px] text-ink-500 dark:text-ink-400">Statement Period</p>
+            <p className="text-[13px] font-medium tabular-nums">{formatDate(statement.period.startDate)} – {formatDate(statement.period.endDate)}</p>
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           <StatCard label="Rent Billed" value={formatCurrency(statement.summary.rentBilled)} color="bg-emerald-500" />
           <StatCard label="Collected" value={formatCurrency(statement.summary.paymentsCollected)} color="bg-teal-500" />
           <StatCard label="Expenses" value={formatCurrency(statement.summary.expenses)} color="bg-orange-500" />
@@ -632,10 +636,10 @@ function OwnerStatementView({ statement, loading }: { statement: any; loading: b
 
       {statement.properties.map((prop: any) => (
         <div key={prop.property.id} className="card">
-          <div className="p-4 border-b border-gray-200 dark:border-gray-700">
-            <h4 className="font-semibold text-gray-900 dark:text-white">{prop.property.name}</h4>
+          <div className="card-header">
+            <h4 className="card-title">{prop.property.name}</h4>
           </div>
-          <div className="p-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 p-4 sm:gap-4 lg:grid-cols-4">
             <StatCard label="Rent Billed" value={formatCurrency(prop.rentBilled)} color="bg-blue-500" />
             <StatCard label="Collected" value={formatCurrency(prop.paymentsCollected)} color="bg-green-500" />
             <StatCard label="Expenses" value={formatCurrency(prop.expenses)} color="bg-orange-500" />
@@ -649,9 +653,9 @@ function OwnerStatementView({ statement, loading }: { statement: any; loading: b
 
 function StatCard({ label, value }: { label: string; value: string | number; color?: string }) {
   return (
-    <div className="rounded-lg border border-ink-200 bg-white p-3.5 dark:border-ink-800 dark:bg-ink-900">
-      <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-ink-400 dark:text-ink-500">{label}</p>
-      <p className="mt-1 text-[18px] font-semibold tabular-nums tracking-tight text-ink-900 dark:text-white">{value}</p>
+    <div className="min-w-0 rounded-lg border border-ink-200 bg-white p-3 sm:p-3.5 dark:border-ink-800 dark:bg-ink-900">
+      <p className="truncate text-[10.5px] font-medium uppercase tracking-[0.08em] text-ink-400 dark:text-ink-500 sm:text-[11px]">{label}</p>
+      <p className="mt-1 text-[14.5px] font-semibold leading-5 tabular-nums tracking-tight text-ink-900 dark:text-white sm:text-[18px] sm:leading-6">{value}</p>
     </div>
   );
 }
