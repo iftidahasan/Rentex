@@ -325,7 +325,7 @@ export function ExpandablePaymentForm({ invoice, onSubmit, onCancel, submitting 
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
+        <div className="form-group">
           <label className="form-label">Amount (৳) *</label>
           <input
             type="number"
@@ -339,7 +339,7 @@ export function ExpandablePaymentForm({ invoice, onSubmit, onCancel, submitting 
             required
           />
         </div>
-        <div>
+        <div className="form-group">
           <label className="form-label">Payment Method *</label>
           <select className="form-select" value={paymentMethod} onChange={(e) => setPaymentMethod(e.currentTarget.value)} required>
             <option value="cash">Cash</option>
@@ -352,7 +352,7 @@ export function ExpandablePaymentForm({ invoice, onSubmit, onCancel, submitting 
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
+        <div className="form-group">
           <label className="form-label">Transaction Reference</label>
           <input
             type="text"
@@ -362,7 +362,7 @@ export function ExpandablePaymentForm({ invoice, onSubmit, onCancel, submitting 
             placeholder="TXN123456"
           />
         </div>
-        <div>
+        <div className="form-group">
           <label className="form-label">Payment Date *</label>
           <input
             type="date"

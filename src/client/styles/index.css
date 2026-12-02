@@ -18,17 +18,34 @@
     color-scheme: dark;
   }
 
-  input[type='date']::-webkit-calendar-picker-indicator {
-    opacity: 0.6;
-    cursor: pointer;
-  }
-
-  input[type='date']::-webkit-calendar-picker-indicator:hover {
-    opacity: 0.95;
+  input[type='date'] {
+    -webkit-appearance: none;
+    appearance: none;
+    min-width: 0;
+    max-width: 100%;
   }
 
   input[type='date']::-webkit-date-and-time-value {
     text-align: left;
+    min-height: 0;
+    margin: 0;
+  }
+
+  input[type='date']::-webkit-datetime-edit,
+  input[type='date']::-webkit-datetime-edit-fields-wrapper {
+    padding: 0;
+    min-width: 0;
+  }
+
+  input[type='date']::-webkit-calendar-picker-indicator {
+    opacity: 0.6;
+    cursor: pointer;
+    flex-shrink: 0;
+    margin-left: auto;
+  }
+
+  input[type='date']::-webkit-calendar-picker-indicator:hover {
+    opacity: 0.95;
   }
 
   body {
@@ -222,11 +239,20 @@
   }
 
   .form-group {
-    @apply space-y-0;
+    @apply w-full min-w-0 max-w-full space-y-0;
   }
 
   .form-row {
-    @apply grid gap-4 sm:grid-cols-2;
+    @apply grid grid-cols-1 gap-4 sm:grid-cols-2;
+  }
+
+  .form-row > *,
+  .form-grid > *,
+  .form-grid-1 > *,
+  .form-grid-2 > *,
+  .form-grid-3 > *,
+  .form-grid-4 > * {
+    @apply min-w-0;
   }
 
   .input,
@@ -236,6 +262,11 @@
   .textarea,
   .form-textarea {
     @apply block h-10 w-full min-w-0 max-w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-[13.5px] leading-5 text-ink-900 shadow-xs transition-colors duration-150 placeholder:text-ink-400 hover:border-ink-300 focus:border-brand-500 focus:outline-none focus:ring-[3px] focus:ring-brand-500/15 disabled:cursor-not-allowed disabled:bg-ink-50 disabled:text-ink-400 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100 dark:placeholder:text-ink-500 dark:hover:border-ink-600 dark:focus:border-brand-500 dark:disabled:bg-ink-800;
+  }
+
+  input[type='date'].input,
+  input[type='date'].form-input {
+    @apply flex items-center justify-between overflow-hidden;
   }
 
   select.input,
@@ -288,7 +319,7 @@
   }
 
   .form-input-wrapper {
-    @apply relative;
+    @apply relative w-full min-w-0 max-w-full;
   }
 
   .form-input-prefix {
@@ -300,18 +331,18 @@
   }
 
   .form-field {
-    @apply w-full min-w-0;
+    @apply w-full min-w-0 max-w-full;
   }
 
   .form-grid {
-    @apply grid gap-4;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    @apply grid grid-cols-1 gap-4;
+    grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
   }
 
   .form-grid-1 { @apply grid gap-4 grid-cols-1; }
-  .form-grid-2 { @apply grid gap-4 sm:grid-cols-2; }
-  .form-grid-3 { @apply grid gap-4 sm:grid-cols-2 lg:grid-cols-3; }
-  .form-grid-4 { @apply grid gap-4 sm:grid-cols-2 lg:grid-cols-4; }
+  .form-grid-2 { @apply grid grid-cols-1 gap-4 sm:grid-cols-2; }
+  .form-grid-3 { @apply grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3; }
+  .form-grid-4 { @apply grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4; }
 
   .form-section {
     @apply space-y-4;

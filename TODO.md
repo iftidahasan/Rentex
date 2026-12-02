@@ -103,6 +103,15 @@
 
 ---
 
+## Mobile Date Picker Alignment Fix
+
+- [x] Audit all `type="date"` usages and parent containers across pages and shared components
+- [x] Fix shared CSS (`src/client/styles/index.css`) for mobile/iOS Safari date input sizing (`appearance: none`, `min-w-0`, `max-w-full`, `overflow-hidden`, `::-webkit-date-and-time-value`, `.form-group`/`.form-input-wrapper`/`.form-row`/`.form-grid` `min-w-0`)
+- [x] Fix mobile date-range layout in `DashboardPage.tsx` Period selector while preserving desktop appearance
+- [x] Verify all affected pages at `375px`, `390px`, and `1440px` (light & dark) + run `npm run check`
+
+---
+
 ## Status Legend
 - ✅ Complete
 - 🔄 In Progress

@@ -319,27 +319,33 @@ export function DashboardPage() {
         </div>
 
         <div className="flex w-full flex-col items-start gap-3 sm:w-auto sm:flex-row sm:items-center">
-          <div className="flex w-full items-center gap-1 rounded-lg border border-ink-200 bg-white p-1 shadow-xs focus-within:border-brand-500 focus-within:ring-[3px] focus-within:ring-brand-500/15 dark:border-ink-800 dark:bg-ink-900 sm:w-auto">
+          <div className="grid w-full grid-cols-1 gap-2.5 rounded-xl border border-ink-200/90 bg-white p-3 shadow-card dark:border-ink-800 dark:bg-ink-900 sm:flex sm:w-auto sm:flex-row sm:items-center sm:gap-1 sm:rounded-lg sm:p-1 sm:shadow-xs sm:focus-within:border-brand-500 sm:focus-within:ring-[3px] sm:focus-within:ring-brand-500/15">
             <span className="hidden pl-2 text-[11px] font-semibold uppercase tracking-wider text-ink-400 sm:inline">
               Period
             </span>
-            <input
-              id="dashStartDate"
-              type="date"
-              aria-label="From date"
-              className="input input-sm min-w-0 flex-1 border-0 bg-transparent px-2 shadow-none focus:ring-0 dark:bg-transparent sm:w-[144px] sm:flex-none"
-              value={dateRange.startDate}
-              onChange={(e: Event) => setDateRange(prev => ({ ...prev, startDate: (e.currentTarget as HTMLInputElement).value }))}
-            />
-            <span className="flex-shrink-0 text-ink-300 dark:text-ink-600">—</span>
-            <input
-              id="dashEndDate"
-              type="date"
-              aria-label="To date"
-              className="input input-sm min-w-0 flex-1 border-0 bg-transparent px-2 shadow-none focus:ring-0 dark:bg-transparent sm:w-[144px] sm:flex-none"
-              value={dateRange.endDate}
-              onChange={(e: Event) => setDateRange(prev => ({ ...prev, endDate: (e.currentTarget as HTMLInputElement).value }))}
-            />
+            <div className="form-group sm:w-auto">
+              <label htmlFor="dashStartDate" className="label sm:hidden">From</label>
+              <input
+                id="dashStartDate"
+                type="date"
+                aria-label="From date"
+                className="input sm:h-8 sm:w-[144px] sm:border-0 sm:bg-transparent sm:px-2 sm:text-[12.5px] sm:leading-4 sm:shadow-none sm:focus:ring-0 sm:dark:bg-transparent"
+                value={dateRange.startDate}
+                onChange={(e: Event) => setDateRange(prev => ({ ...prev, startDate: (e.currentTarget as HTMLInputElement).value }))}
+              />
+            </div>
+            <span className="hidden flex-shrink-0 text-ink-300 dark:text-ink-600 sm:inline">—</span>
+            <div className="form-group sm:w-auto">
+              <label htmlFor="dashEndDate" className="label sm:hidden">To</label>
+              <input
+                id="dashEndDate"
+                type="date"
+                aria-label="To date"
+                className="input sm:h-8 sm:w-[144px] sm:border-0 sm:bg-transparent sm:px-2 sm:text-[12.5px] sm:leading-4 sm:shadow-none sm:focus:ring-0 sm:dark:bg-transparent"
+                value={dateRange.endDate}
+                onChange={(e: Event) => setDateRange(prev => ({ ...prev, endDate: (e.currentTarget as HTMLInputElement).value }))}
+              />
+            </div>
           </div>
 
           {dataLoading && <InlineRefreshing label="Updating dashboard…" />}
