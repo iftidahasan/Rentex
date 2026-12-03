@@ -528,3 +528,16 @@ flowchart LR
 | **Product Specs** | [`docs/PRODUCT_SPEC.md`](docs/PRODUCT_SPEC.md), [`docs/USER_WORKFLOWS.md`](docs/USER_WORKFLOWS.md), [`docs/ACCEPTANCE_TESTS.md`](docs/ACCEPTANCE_TESTS.md) | MVP scope, workflows & acceptance criteria | On feature work |
 | **Demo & Pitch** | [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) | Live demo walkthrough | On demo |
 | **Archive / Heavy** | `DEVLOG.md`, `PLAN.md`, `FEEDBACK.md`, `AUDIT/*`, `docs/IMPLEMENTATION_READINESS_AUDIT.md`, `UI_UX_*.md` | Historical logs & audits (do **not** full-read into AI context; grep/tail only) | Targeted grep only |
+
+---
+
+## Created By
+
+**TekNix InfosYs Ltd.** — Building software for Bangladesh.
+
+**Md. Iftida Hasan Alif** — Founder & Lead Developer  
+🌐 [teknixinfosys.com](https://teknixinfosys.com) · 📧 iftida@teknixinfosys.com
+
+---
+
+*RenTEX is crafted with care for Bangladeshi landlords and property managers. BDT currency, Asia/Dhaka timezone, WhatsApp Click-to-Chat reminders — built local, for local.*

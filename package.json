@@ -2,6 +2,7 @@
   "name": "rentex",
   "version": "0.1.0",
   "type": "module",
+  "author": "Md. Iftida Hasan Alif <iftida@teknixinfosys.com> (TekNix InfosYs Ltd.)",
   "scripts": {
     "dev": "concurrently \"npm run dev:server\" \"npm run dev:client\"",
     "dev:server": "PORT=6757 tsx watch src/server/index.ts",

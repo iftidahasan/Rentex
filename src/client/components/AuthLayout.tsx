@@ -127,7 +127,7 @@ export function AuthLayout({ title, subtitle, children, footer, wide = false }: 
         </div>
 
         <div className="flex items-center justify-between border-t border-ink-100 px-5 py-4 text-[11px] text-ink-400 dark:border-ink-800 sm:px-8">
-          <span>© {new Date().getFullYear()} RenTEX</span>
+          <span>© {new Date().getFullYear()} RenTEX · Built by TekNix InfosYs Ltd.</span>
           <span className="hidden sm:inline">Built for Bangladesh · BDT · Asia/Dhaka</span>
         </div>
       </div>
